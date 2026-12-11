@@ -260,9 +260,16 @@ const PhotoSlotNode: React.FC<{
       onClick={(e) => {
         e.cancelBubble = true;
         onSelect();
-        if (!layer.assetId) {
-          onEmptyClick();
-        }
+      }}
+      onDblClick={(e) => {
+        e.cancelBubble = true;
+        onSelect();
+        onEmptyClick();
+      }}
+      onDblTap={(e) => {
+        e.cancelBubble = true;
+        onSelect();
+        onEmptyClick();
       }}
       onDragEnd={(e) => {
         if (cropModeActive) return;
@@ -312,7 +319,7 @@ const PhotoSlotNode: React.FC<{
             x={0}
             y={layer.height / 2 - 18}
             width={layer.width}
-            text={`+ ${layer.placeholderLabel || "点击添加照片"}`}
+            text={`+ ${(layer.placeholderLabel || "双击添加照片").replace(/^点击/, "双击")}`}
             fontSize={28}
             fontStyle="bold"
             fill="#6E6E73"
@@ -427,6 +434,39 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   const artW = spec.logicalWidth * zoom;
   const artH = spec.logicalHeight * zoom;
 
+  const findPhotoSlotAtLogicalPoint = (lx: number, ly: number): PhotoSlotLayer | null => {
+    // Check topmost photoSlot first (reverse zIndex order), supporting rotated slots
+    const slots = [...sortedLayers]
+      .reverse()
+      .filter((l): l is PhotoSlotLayer => l.type === "photoSlot");
+    for (const slot of slots) {
+      const cx = slot.x + slot.width / 2;
+      const cy = slot.y + slot.height / 2;
+      const rad = (-(slot.rotation ?? 0) * Math.PI) / 180;
+      const dx = lx - cx;
+      const dy = ly - cy;
+      const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+      const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+      if (Math.abs(rx) <= slot.width / 2 && Math.abs(ry) <= slot.height / 2) {
+        return slot;
+      }
+    }
+    return null;
+  };
+
+  const handleStageDoubleClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    const stage = e.target.getStage();
+    const ptr = stage?.getPointerPosition();
+    if (!ptr) return;
+    const lx = (ptr.x - STAGE_PAD) / zoom;
+    const ly = (ptr.y - STAGE_PAD) / zoom;
+    const hitSlot = findPhotoSlotAtLogicalPoint(lx, ly);
+    if (hitSlot) {
+      onSelectLayer(hitSlot.id);
+      onEmptySlotClick(hitSlot.id);
+    }
+  };
+
   return (
     <div
       ref={stageContainerRef}
@@ -465,6 +505,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             onSelectLayer(null);
           }
         }}
+        onDblClick={handleStageDoubleClick}
+        onDblTap={handleStageDoubleClick}
       >
         {/* Background Layer (locked bottom) */}
         <KonvaLayer
@@ -699,7 +741,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   opacity={txt.opacity}
                   draggable
                   onClick={() => onSelectLayer(txt.id)}
-                  onDblClick={() => {
+                  onDblClick={(e) => {
+                    e.cancelBubble = true;
                     onSelectLayer(txt.id);
                     setEditingTextId(txt.id);
                     setTextDraft(txt.content);
