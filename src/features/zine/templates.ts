@@ -23,7 +23,7 @@ const TEMPLATE_URLS: Record<AspectRatio, string> = {
 const TEMPLATE_NAMES: Record<AspectRatio, string[]> = {
   "4:3": [
     "留边主图",
-    "单图徽章",
+    "经典单图",
     "四宫格拼贴",
     "杂志标题",
     "极简留白",
@@ -37,7 +37,7 @@ const TEMPLATE_NAMES: Record<AspectRatio, string[]> = {
     "六格拼贴",
     "极简单图",
     "编辑部文字",
-    "贴纸单图",
+    "留白单图",
     "双语排版",
     "简约收尾",
   ],
@@ -45,7 +45,7 @@ const TEMPLATE_NAMES: Record<AspectRatio, string[]> = {
     "竖版主图",
     "上下双图",
     "杂志图文",
-    "像素装饰",
+    "居中单图",
     "错落双图",
     "标题主图",
     "对角双图",
@@ -104,7 +104,11 @@ export async function loadPageTemplatesForAspect(
   const names = TEMPLATE_NAMES[aspectRatio] ?? [];
 
   const singleTemplates: PageTemplate[] = raw.pages.map((pSpec, idx) => {
-    const slotCount = pSpec.layers.filter((l) => l.type === "photoSlot").length;
+    // Strip preset stickers so templates contain pure layout (photo slots, text, decor) only
+    const layoutLayers = structuredClone(
+      pSpec.layers.filter((l) => l.type !== "sticker")
+    );
+    const slotCount = layoutLayers.filter((l) => l.type === "photoSlot").length;
     const defaultName = names[idx] || `模板 ${String(idx + 1).padStart(2, "0")}`;
     return {
       templateId: `tpl_${ratioSlug}_${String(idx + 1).padStart(2, "0")}`,
@@ -116,7 +120,7 @@ export async function loadPageTemplatesForAspect(
         ...pSpec.background,
         defaultColor: pSpec.background.defaultColor || pSpec.background.color,
       },
-      layers: structuredClone(pSpec.layers),
+      layers: layoutLayers,
       photoSlotCount: slotCount,
     };
   });

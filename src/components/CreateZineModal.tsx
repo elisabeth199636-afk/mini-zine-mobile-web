@@ -165,16 +165,6 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                         逻辑 {spec.logicalWidth}×{spec.logicalHeight} · 导出 {spec.exportWidth}×
                         {spec.exportHeight}
                       </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text-secondary)",
-                          marginTop: 6,
-                          lineHeight: 1.45,
-                        }}
-                      >
-                        {spec.description}
-                      </div>
                     </div>
                   </button>
                 );
