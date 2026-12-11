@@ -5,6 +5,11 @@ All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this fi
 ## [0.2.0] - 2026-12-11
 
 ### Added
+- **Template Layer Click-Through & Photo Frame Separation**:
+  - Full-screen decorative pattern overlays (`deco_polka_vivid`, `deco_dots_stars_*`) now default to locked (`listening={false}`), staying visually above photos while passing clicks, drags, wheel zoom, and double-clicks directly through to the photo frame underneath.
+  - Template photo frames default to locked layout (`X / Y / W / H / Rotation` protected); dragging or scrolling on a filled photo edits internal composition (`offsetX / offsetY / scale / rotation`) with rotation-aware Cover-fit clamping (`photoTransformMath.ts`) to prevent white gaps.
+  - **Fine Crop Mode (`精细裁切`)**: Double-click any filled photo (or click `精细裁切`) to dim decorative overlays without altering z-order, reveal the translucent unclipped photo overflow and rule-of-thirds composition grid, and apply/cancel/reset cleanly as a single Undo/Redo step.
+  - Added per-layer Lock/Unlock toggles in the Layers panel and Inspector so full-screen decorative overlays and frames remain inspectable and unlockable on demand.
 - **Freeform Zine & Single-Page Templates System**: Decoupled aspect ratio (`4:3`, `1:1`, `3:4`), single-page templates, and actual page count.
 - **Single-Page Template Library (`TemplatesBar`)**: Split existing 3 aspect-ratio template sets into 8 reusable single-page templates per aspect ratio plus a `空白页` option, rendered with real Canvas2D preview thumbnails below the center canvas.
 - **Template Switch Content Protection**: Switching templates preserves user photos, LUT filters, user-added/modified stickers and text, and custom backgrounds; prompts with cancel/keep-in-pool confirmation when target template has fewer photo slots; supports full Undo/Redo (`Cmd/Ctrl + Z`).

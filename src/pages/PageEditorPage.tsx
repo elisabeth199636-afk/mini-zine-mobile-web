@@ -23,6 +23,7 @@ import {
   Layers,
   Image as ImageIcon,
   Lock,
+  Unlock,
   ZoomIn,
   ZoomOut,
   Check,
@@ -33,6 +34,7 @@ import type {
   AssetRecord,
   PageTemplate,
   PhotoSlotLayer,
+  PhotoTransform,
   StickerLayer,
   StickerMeta,
   TextLayer,
@@ -54,6 +56,13 @@ import { analyzeTemplateSwitch, applyTemplateToPage } from "../features/zine/tem
 import { renderPageThumbnailDataUrl } from "../features/export/pageRenderer";
 import { savePageAndTouchZine } from "../storage/db";
 import { ZineCanvas } from "../features/editor/ZineCanvas";
+import {
+  clampPhotoTransform,
+  computeMinCoverScale,
+  DEFAULT_PHOTO_TRANSFORM,
+  isLayerEffectivelyLocked,
+} from "../features/editor/photoTransformMath";
+import { isFullscreenPatternSticker } from "../features/zine/fullscreenPattern";
 import { Modal } from "../components/Modal";
 import { TemplatesBar } from "../components/TemplatesBar";
 import { PagesBar } from "../components/PagesBar";
@@ -113,7 +122,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const [toolTab, setToolTab] = useState<LeftToolTab>("photo");
   const [stickerCat, setStickerCat] = useState<string>("all");
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
-  const [photoEditMode, setPhotoEditMode] = useState<"frame" | "crop">("frame");
+  const [photoEditMode, setPhotoEditMode] = useState<"content" | "frame">("content");
+  const [fineCropSlotId, setFineCropSlotId] = useState<string | null>(null);
+  const cropInitialSnapshotRef = useRef<{
+    slotId: string;
+    page: ZinePage;
+    transform: PhotoTransform;
+  } | null>(null);
   const [zoom, setZoom] = useState<number>(0.55);
   const [autoFit, setAutoFit] = useState<boolean>(true);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
@@ -145,7 +160,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     setPast([]);
     setFuture([]);
     setSelectedLayerId(null);
-    setPhotoEditMode("frame");
+    setPhotoEditMode("content");
+    setFineCropSlotId(null);
+    cropInitialSnapshotRef.current = null;
     dirtyRef.current = false;
   }, [activePageId]);
 
@@ -314,6 +331,88 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     setSelectedLayerId(null);
   }, [selectedLayerId, applyPageChange]);
 
+  const handleEnterFineCrop = useCallback((slotId: string) => {
+    const slot = pageRef.current.layers.find(
+      (l): l is PhotoSlotLayer => l.id === slotId && l.type === "photoSlot" && Boolean(l.assetId)
+    );
+    if (!slot) return;
+    cropInitialSnapshotRef.current = {
+      slotId,
+      page: structuredClone(pageRef.current),
+      transform: structuredClone(slot.photoTransform ?? DEFAULT_PHOTO_TRANSFORM),
+    };
+    setSelectedLayerId(slotId);
+    setPhotoEditMode("content");
+    setFineCropSlotId(slotId);
+  }, []);
+
+  const handleCancelFineCrop = useCallback(() => {
+    const snap = cropInitialSnapshotRef.current;
+    if (snap) {
+      applyPageChange(
+        (cur) => ({
+          ...cur,
+          layers: cur.layers.map((l) =>
+            l.id === snap.slotId && l.type === "photoSlot"
+              ? { ...l, photoTransform: structuredClone(snap.transform) }
+              : l
+          ),
+        }),
+        false
+      );
+    }
+    cropInitialSnapshotRef.current = null;
+    setFineCropSlotId(null);
+  }, [applyPageChange]);
+
+  const handleResetFineCrop = useCallback(() => {
+    const targetId = fineCropSlotId ?? (selectedLayer?.type === "photoSlot" ? selectedLayer.id : null);
+    if (!targetId) return;
+    handleUpdateLayer(
+      targetId,
+      { photoTransform: { ...DEFAULT_PHOTO_TRANSFORM } },
+      !fineCropSlotId
+    );
+  }, [fineCropSlotId, selectedLayer, handleUpdateLayer]);
+
+  const handleCommitFineCrop = useCallback(() => {
+    const snap = cropInitialSnapshotRef.current;
+    if (snap) {
+      const curSlot = pageRef.current.layers.find(
+        (l): l is PhotoSlotLayer => l.id === snap.slotId && l.type === "photoSlot"
+      );
+      const curTf = curSlot?.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+      const changed =
+        curTf.offsetX !== snap.transform.offsetX ||
+        curTf.offsetY !== snap.transform.offsetY ||
+        curTf.scale !== snap.transform.scale ||
+        curTf.rotation !== snap.transform.rotation;
+      if (changed) {
+        const nextPast = [...pastRef.current.slice(-39), snap.page];
+        pastRef.current = nextPast;
+        futureRef.current = [];
+        setPast(nextPast);
+        setFuture([]);
+        scheduleAutosave(pageRef.current);
+      }
+    }
+    cropInitialSnapshotRef.current = null;
+    setFineCropSlotId(null);
+  }, [scheduleAutosave]);
+
+  const updateClampedPhotoTransform = useCallback(
+    (slot: PhotoSlotLayer, patch: Partial<PhotoTransform>, commitHistory = false) => {
+      const asset = assets.find((a) => a.id === slot.assetId);
+      const curTf = slot.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+      const nextRaw: PhotoTransform = { ...curTf, ...patch };
+      const nextTf = asset
+        ? clampPhotoTransform(nextRaw, asset.width, asset.height, slot.width, slot.height)
+        : nextRaw;
+      handleUpdateLayer(slot.id, { photoTransform: nextTf }, commitHistory);
+    },
+    [assets, handleUpdateLayer]
+  );
+
   // Keyboard shortcuts (safe when typing in inputs/textareas)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -326,6 +425,19 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           el.isContentEditable);
 
       if (isEditingInput) return;
+
+      if (fineCropSlotId) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          handleCancelFineCrop();
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleCommitFineCrop();
+          return;
+        }
+      }
 
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
@@ -340,7 +452,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         return;
       }
       if (e.key === "Delete" || e.key === "Backspace") {
-        if (selectedLayerId) {
+        if (selectedLayerId && !fineCropSlotId) {
           e.preventDefault();
           handleDeleteSelected();
         }
@@ -352,7 +464,15 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleUndo, handleRedo, handleDeleteSelected, selectedLayerId]);
+  }, [
+    handleUndo,
+    handleRedo,
+    handleDeleteSelected,
+    selectedLayerId,
+    fineCropSlotId,
+    handleCancelFineCrop,
+    handleCommitFineCrop,
+  ]);
 
   const flushBeforeNavigate = async (nextAction: () => void | Promise<void>) => {
     if (autosaveTimerRef.current !== null) {
@@ -381,7 +501,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       setPast(nextPast);
       setFuture([]);
       setSelectedLayerId(null);
-      setPhotoEditMode("frame");
+      setPhotoEditMode("content");
+      setFineCropSlotId(null);
+      cropInitialSnapshotRef.current = null;
       onPageUpdated(nextPage);
       scheduleAutosave(nextPage);
 
@@ -536,6 +658,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       rotation: 0,
       opacity: isFullscreenDeco ? 0.92 : 1,
       zIndex: maxZ + 1,
+      locked: isFullscreenDeco ? true : false,
       origin: "user",
       modifiedByUser: true,
     };
@@ -543,7 +666,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       ...cur,
       layers: [...cur.layers, newSticker],
     }));
-    setSelectedLayerId(newId);
+    // Full-screen decorative overlays default to locked/click-through so photos underneath stay immediately editable
+    setSelectedLayerId(isFullscreenDeco ? null : newId);
   };
 
   const handleAddText = (preset?: {
@@ -1357,36 +1481,135 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }}>
-              {selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
-                <>
-                  <div className="seg-track">
-                    <button
-                      type="button"
-                      className={`seg-btn ${photoEditMode === "frame" ? "active" : ""}`}
-                      onClick={() => setPhotoEditMode("frame")}
-                    >
-                      <Move size={12} /> 移动/缩放框体
-                    </button>
-                    <button
-                      type="button"
-                      className={`seg-btn ${photoEditMode === "crop" ? "active" : ""}`}
-                      onClick={() => setPhotoEditMode("crop")}
-                    >
-                      <Crop size={12} /> 拖拽裁切照片内容
-                    </button>
-                  </div>
-                  <button
-                    className="btn btn-sm btn-pill"
-                    style={{ height: 26 }}
-                    onClick={() =>
-                      handleUpdateLayer(selectedLayer.id, {
-                        photoTransform: { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 },
-                      })
-                    }
-                  >
-                    适应容器
-                  </button>
-                </>
+              {fineCropSlotId && selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
+                (() => {
+                  const ast = assets.find((a) => a.id === selectedLayer.assetId);
+                  const curTf = selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+                  const minScale = ast
+                    ? computeMinCoverScale(
+                        ast.width,
+                        ast.height,
+                        selectedLayer.width,
+                        selectedLayer.height,
+                        curTf.rotation
+                      )
+                    : 1;
+                  return (
+                    <>
+                      <span className="badge badge-accent" style={{ flexShrink: 0 }}>
+                        <Crop size={11} /> 精细裁切模式
+                      </span>
+                      <label
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          fontSize: 11,
+                          color: "var(--text-secondary)",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <span>缩放</span>
+                        <input
+                          type="range"
+                          min={minScale}
+                          max={Math.max(4, minScale + 1)}
+                          step={0.02}
+                          value={Math.max(minScale, curTf.scale)}
+                          onChange={(e) =>
+                            updateClampedPhotoTransform(
+                              selectedLayer,
+                              { scale: Number(e.target.value) },
+                              false
+                            )
+                          }
+                          style={{ width: 96 }}
+                        />
+                        <span className="mono" style={{ width: 38 }}>
+                          {Math.round(Math.max(minScale, curTf.scale) * 100)}%
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-pill"
+                        style={{ height: 26 }}
+                        onClick={handleResetFineCrop}
+                      >
+                        重置
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm btn-pill"
+                        style={{ height: 26 }}
+                        onClick={handleCancelFineCrop}
+                      >
+                        取消
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm btn-pill"
+                        style={{ height: 26 }}
+                        onClick={handleCommitFineCrop}
+                      >
+                        <Check size={12} /> 完成
+                      </button>
+                    </>
+                  );
+                })()
+              ) : selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
+                (() => {
+                  const frameLocked = isLayerEffectivelyLocked(selectedLayer);
+                  return (
+                    <>
+                      {!frameLocked ? (
+                        <div className="seg-track">
+                          <button
+                            type="button"
+                            className={`seg-btn ${photoEditMode === "content" ? "active" : ""}`}
+                            onClick={() => setPhotoEditMode("content")}
+                          >
+                            <Crop size={12} /> 拖动照片构图
+                          </button>
+                          <button
+                            type="button"
+                            className={`seg-btn ${photoEditMode === "frame" ? "active" : ""}`}
+                            onClick={() => setPhotoEditMode("frame")}
+                          >
+                            <Move size={12} /> 移动/缩放框体
+                          </button>
+                        </div>
+                      ) : (
+                        <span
+                          className="badge"
+                          style={{ flexShrink: 0 }}
+                          title="照片容器已由模板锁定，拖动或滚轮仅调整内部照片构图"
+                        >
+                          <Lock size={11} /> 仅调构图
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm btn-pill"
+                        style={{ height: 26, flexShrink: 0 }}
+                        onClick={() => handleEnterFineCrop(selectedLayer.id)}
+                      >
+                        <Crop size={12} /> 精细裁切
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-pill"
+                        style={{ height: 26, flexShrink: 0 }}
+                        onClick={() =>
+                          handleUpdateLayer(selectedLayer.id, {
+                            photoTransform: { ...DEFAULT_PHOTO_TRANSFORM },
+                          })
+                        }
+                      >
+                        重置构图
+                      </button>
+                    </>
+                  );
+                })()
               ) : (
                 <span
                   style={{
@@ -1396,7 +1619,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     whiteSpace: "nowrap",
                   }}
                 >
-                  画布逻辑尺寸 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span> · 支持拖拽导入照片、双击文字编辑
+                  画布逻辑尺寸 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span> · 拖动照片调构图、双击照片精细裁切、双击文字编辑
                 </span>
               )}
             </div>
@@ -1457,9 +1680,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               zoom={zoom}
               selectedLayerId={selectedLayerId}
               photoEditMode={photoEditMode}
+              fineCropSlotId={fineCropSlotId}
               onSelectLayer={(id) => {
                 setSelectedLayerId(id);
-                if (!id) setPhotoEditMode("frame");
+                if (!id) setPhotoEditMode("content");
               }}
               onUpdateLayer={handleUpdateLayer}
               onEmptySlotClick={(slotId) => {
@@ -1467,6 +1691,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 setToolTab("photo");
                 setEmptySlotPromptId(slotId);
               }}
+              onEnterFineCrop={handleEnterFineCrop}
+              onExitFineCropCommit={handleCommitFineCrop}
             />
           </div>
 
@@ -1536,103 +1762,167 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   </div>
                 </div>
 
-                {/* Coordinates & Size */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                  {(
-                    [
-                      ["X", "x"],
-                      ["Y", "y"],
-                      ["宽", "width"],
-                      ["高", "height"],
-                    ] as const
-                  ).map(([lbl, key]) => (
-                    <label key={key} style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
-                      <span>{lbl}</span>
-                      <input
-                        className="input"
-                        type="number"
-                        value={Math.round(selectedLayer[key])}
-                        onChange={(e) =>
-                          handleUpdateLayer(selectedLayer.id, {
-                            [key]: Number(e.target.value) || 0,
-                          })
-                        }
-                        style={{ height: 28 }}
-                      />
-                    </label>
-                  ))}
-                </div>
-
-                {/* Rotation (slider + quick buttons) & Opacity */}
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                    padding: 10,
-                    borderRadius: "var(--radius-sm)",
-                    background: "var(--bg-elevated)",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      fontSize: 11,
-                      color: "var(--text-muted)",
-                    }}
-                  >
-                    <span>旋转角度 ({Math.round(selectedLayer.rotation)}°)</span>
-                    <input
-                      className="input"
-                      type="number"
-                      value={Math.round(selectedLayer.rotation)}
-                      onChange={(e) =>
-                        handleUpdateLayer(selectedLayer.id, {
-                          rotation: Number(e.target.value) || 0,
-                        })
-                      }
-                      style={{ width: 64, height: 24, fontSize: 11, padding: "0 6px" }}
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={-180}
-                    max={180}
-                    step={1}
-                    value={Math.max(-180, Math.min(180, Math.round(selectedLayer.rotation)))}
-                    onChange={(e) =>
-                      handleUpdateLayer(
-                        selectedLayer.id,
-                        { rotation: Number(e.target.value) },
-                        false
-                      )
-                    }
-                    style={{ width: "100%" }}
-                  />
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
-                    {[
-                      { label: "-15°", next: selectedLayer.rotation - 15 },
-                      { label: "归正 0°", next: 0 },
-                      { label: "+15°", next: selectedLayer.rotation + 15 },
-                      { label: "+90°", next: selectedLayer.rotation + 90 },
-                    ].map((btn) => (
+                {/* Lock notice & toggle */}
+                {(() => {
+                  const locked = isLayerEffectivelyLocked(selectedLayer);
+                  const isFullscreenSticker =
+                    selectedLayer.type === "sticker" &&
+                    isFullscreenPatternSticker(selectedLayer.stickerId);
+                  if (!locked && !isFullscreenSticker && selectedLayer.type !== "photoSlot") {
+                    return null;
+                  }
+                  return (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        padding: "7px 10px",
+                        borderRadius: "var(--radius-sm)",
+                        background: locked ? "var(--accent-soft)" : "var(--bg-elevated)",
+                        fontSize: 11,
+                        color: locked ? "var(--accent)" : "var(--text-secondary)",
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                        {locked ? <Lock size={12} /> : <Unlock size={12} />}
+                        {locked
+                          ? isFullscreenSticker
+                            ? "全屏装饰已锁定（点击穿透）"
+                            : selectedLayer.type === "photoSlot"
+                              ? "照片容器已锁定（仅调构图）"
+                              : "图层已锁定"
+                          : selectedLayer.type === "photoSlot"
+                            ? "照片容器已解锁"
+                            : "图层可自由编辑"}
+                      </span>
                       <button
-                        key={btn.label}
                         type="button"
                         className="btn btn-sm"
-                        style={{ height: 24, padding: 0, fontSize: 11 }}
-                        onClick={() => {
-                          const normalized = ((((btn.next + 180) % 360) + 360) % 360) - 180;
-                          handleUpdateLayer(selectedLayer.id, { rotation: Math.round(normalized) });
+                        style={{ height: 22, padding: "0 8px", fontSize: 11 }}
+                        onClick={() =>
+                          handleUpdateLayer(selectedLayer.id, { locked: !locked })
+                        }
+                      >
+                        {locked ? "解锁" : "锁定"}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                {/* Coordinates & Size (disabled when frame/layer is locked) */}
+                {(() => {
+                  const locked = isLayerEffectivelyLocked(selectedLayer);
+                  return (
+                    <>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, opacity: locked ? 0.55 : 1 }}>
+                        {(
+                          [
+                            ["X", "x"],
+                            ["Y", "y"],
+                            ["宽", "width"],
+                            ["高", "height"],
+                          ] as const
+                        ).map(([lbl, key]) => (
+                          <label key={key} style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
+                            <span>{lbl}</span>
+                            <input
+                              className="input"
+                              type="number"
+                              disabled={locked}
+                              value={Math.round(selectedLayer[key])}
+                              onChange={(e) =>
+                                handleUpdateLayer(selectedLayer.id, {
+                                  [key]: Number(e.target.value) || 0,
+                                })
+                              }
+                              style={{ height: 28 }}
+                            />
+                          </label>
+                        ))}
+                      </div>
+
+                      {/* Rotation (slider + quick buttons) & Opacity */}
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 8,
+                          padding: 10,
+                          borderRadius: "var(--radius-sm)",
+                          background: "var(--bg-elevated)",
+                          opacity: locked ? 0.55 : 1,
                         }}
                       >
-                        {btn.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            fontSize: 11,
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          <span>
+                            {selectedLayer.type === "photoSlot" ? "容器旋转" : "旋转角度"} (
+                            {Math.round(selectedLayer.rotation)}°)
+                          </span>
+                          <input
+                            className="input"
+                            type="number"
+                            disabled={locked}
+                            value={Math.round(selectedLayer.rotation)}
+                            onChange={(e) =>
+                              handleUpdateLayer(selectedLayer.id, {
+                                rotation: Number(e.target.value) || 0,
+                              })
+                            }
+                            style={{ width: 64, height: 24, fontSize: 11, padding: "0 6px" }}
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          step={1}
+                          disabled={locked}
+                          value={Math.max(-180, Math.min(180, Math.round(selectedLayer.rotation)))}
+                          onChange={(e) =>
+                            handleUpdateLayer(
+                              selectedLayer.id,
+                              { rotation: Number(e.target.value) },
+                              false
+                            )
+                          }
+                          style={{ width: "100%" }}
+                        />
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 4 }}>
+                          {[
+                            { label: "-15°", next: selectedLayer.rotation - 15 },
+                            { label: "归正 0°", next: 0 },
+                            { label: "+15°", next: selectedLayer.rotation + 15 },
+                            { label: "+90°", next: selectedLayer.rotation + 90 },
+                          ].map((btn) => (
+                            <button
+                              key={btn.label}
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={locked}
+                              style={{ height: 24, padding: 0, fontSize: 11 }}
+                              onClick={() => {
+                                const normalized = ((((btn.next + 180) % 360) + 360) % 360) - 180;
+                                handleUpdateLayer(selectedLayer.id, { rotation: Math.round(normalized) });
+                              }}
+                            >
+                              {btn.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
 
                 <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "var(--text-muted)" }}>
                   <span>透明度 ({Math.round(selectedLayer.opacity * 100)}%)</span>
@@ -1680,72 +1970,89 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       </button>
                     </div>
 
-                    {selectedLayer.assetId && (
-                      <>
-                        <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
-                          <span>
-                            画面缩放 ({((selectedLayer.photoTransform?.scale ?? 1) * 100).toFixed(0)}%)
-                          </span>
-                          <input
-                            type="range"
-                            min={0.5}
-                            max={3}
-                            step={0.05}
-                            value={selectedLayer.photoTransform?.scale ?? 1}
-                            onChange={(e) =>
-                              handleUpdateLayer(
-                                selectedLayer.id,
-                                {
-                                  photoTransform: {
-                                    offsetX: selectedLayer.photoTransform?.offsetX ?? 0,
-                                    offsetY: selectedLayer.photoTransform?.offsetY ?? 0,
-                                    rotation: selectedLayer.photoTransform?.rotation ?? 0,
-                                    scale: Number(e.target.value),
-                                  },
-                                },
-                                false
-                              )
-                            }
-                          />
-                        </label>
+                    {selectedLayer.assetId && (() => {
+                      const ast = assets.find((a) => a.id === selectedLayer.assetId);
+                      const curTf = selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+                      const minScale = ast
+                        ? computeMinCoverScale(
+                            ast.width,
+                            ast.height,
+                            selectedLayer.width,
+                            selectedLayer.height,
+                            curTf.rotation
+                          )
+                        : 1;
+                      const effScale = Math.max(minScale, curTf.scale);
+                      return (
+                        <>
+                          <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
+                            <span>
+                              画面缩放 ({(effScale * 100).toFixed(0)}%)
+                            </span>
+                            <input
+                              type="range"
+                              min={minScale}
+                              max={Math.max(4, minScale + 1)}
+                              step={0.02}
+                              value={effScale}
+                              onChange={(e) =>
+                                updateClampedPhotoTransform(
+                                  selectedLayer,
+                                  { scale: Number(e.target.value) },
+                                  false
+                                )
+                              }
+                            />
+                          </label>
 
-                        <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
-                          <span>画面旋转 ({selectedLayer.photoTransform?.rotation ?? 0}°)</span>
-                          <input
-                            type="range"
-                            min={-180}
-                            max={180}
-                            step={1}
-                            value={selectedLayer.photoTransform?.rotation ?? 0}
-                            onChange={(e) =>
-                              handleUpdateLayer(
-                                selectedLayer.id,
-                                {
-                                  photoTransform: {
-                                    offsetX: selectedLayer.photoTransform?.offsetX ?? 0,
-                                    offsetY: selectedLayer.photoTransform?.offsetY ?? 0,
-                                    scale: selectedLayer.photoTransform?.scale ?? 1,
-                                    rotation: Number(e.target.value),
-                                  },
-                                },
-                                false
-                              )
-                            }
-                          />
-                        </label>
+                          <label style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
+                            <span>画面旋转 ({curTf.rotation}°)</span>
+                            <input
+                              type="range"
+                              min={-180}
+                              max={180}
+                              step={1}
+                              value={curTf.rotation}
+                              onChange={(e) =>
+                                updateClampedPhotoTransform(
+                                  selectedLayer,
+                                  { rotation: Number(e.target.value) },
+                                  false
+                                )
+                              }
+                            />
+                          </label>
 
-                        <button
-                          className="btn btn-sm"
-                          onClick={() =>
-                            handleUpdateLayer(selectedLayer.id, {
-                              photoTransform: { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 },
-                            })
-                          }
-                        >
-                          适应照片容器
-                        </button>
-                      </>
-                    )}
+                          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() =>
+                                fineCropSlotId === selectedLayer.id
+                                  ? handleCommitFineCrop()
+                                  : handleEnterFineCrop(selectedLayer.id)
+                              }
+                            >
+                              <Crop size={12} />{" "}
+                              {fineCropSlotId === selectedLayer.id ? "完成裁切" : "精细裁切"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                handleUpdateLayer(
+                                  selectedLayer.id,
+                                  { photoTransform: { ...DEFAULT_PHOTO_TRANSFORM } },
+                                  !fineCropSlotId
+                                )
+                              }
+                            >
+                              重置构图
+                            </button>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -1864,6 +2171,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
               {sortedLayersTopFirst.map((lyr, idx) => {
                 const selected = lyr.id === selectedLayerId;
+                const locked = isLayerEffectivelyLocked(lyr);
                 return (
                   <div
                     key={lyr.id}
@@ -1908,6 +2216,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       </span>
                     </span>
                     <div style={{ display: "flex", gap: 2 }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        className="btn btn-ghost btn-icon-sm"
+                        style={{ color: locked ? "var(--accent)" : "var(--text-muted)" }}
+                        onClick={() => handleUpdateLayer(lyr.id, { locked: !locked })}
+                        title={locked ? "已锁定（点击解锁）" : "点击锁定"}
+                      >
+                        {locked ? <Lock size={11} /> : <Unlock size={11} />}
+                      </button>
                       <button
                         className="btn btn-ghost btn-icon-sm"
                         disabled={idx === 0}

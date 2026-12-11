@@ -308,12 +308,14 @@ export function applyTemplateToPage(
       (a, b) => a.zIndex - b.zIndex
     );
   } else {
-    // Instantiate template layers with fresh IDs and origin: "template"
+    // Instantiate template layers with fresh IDs and origin: "template".
+    // Template photo frames default to locked so dragging edits photo composition without moving the frame.
     const instantiated: ZineLayer[] = targetTemplate.layers.map((specLayer) => ({
       ...(structuredClone(specLayer) as Omit<ZineLayer, "id">),
       id: generateId("lyr"),
       origin: "template",
       modifiedByUser: false,
+      ...(specLayer.type === "photoSlot" ? { locked: true } : {}),
     })) as ZineLayer[];
 
     // Map existing filled photos in stable order into new template photo slots

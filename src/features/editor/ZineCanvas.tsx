@@ -3,6 +3,7 @@ import {
   Group,
   Image as KonvaImage,
   Layer as KonvaLayer,
+  Line,
   Rect,
   Stage,
   Text as KonvaText,
@@ -15,6 +16,7 @@ import type {
   BackgroundConfig,
   DecorLayer,
   PhotoSlotLayer,
+  PhotoTransform,
   StickerLayer,
   TextLayer,
   ZineLayer,
@@ -32,16 +34,24 @@ import {
   drawFullscreenPatternToContext,
   isFullscreenPatternSticker,
 } from "../zine/fullscreenPattern";
+import {
+  clampPhotoTransform,
+  DEFAULT_PHOTO_TRANSFORM,
+  isLayerEffectivelyLocked,
+} from "./photoTransformMath";
 
 interface ZineCanvasProps {
   page: ZinePage;
   aspectRatio: AspectRatio;
   zoom: number;
   selectedLayerId: string | null;
-  photoEditMode: "frame" | "crop";
+  photoEditMode: "content" | "frame";
+  fineCropSlotId: string | null;
   onSelectLayer: (layerId: string | null) => void;
   onUpdateLayer: (layerId: string, patch: Partial<ZineLayer>, commitHistory?: boolean) => void;
   onEmptySlotClick: (slotId: string) => void;
+  onEnterFineCrop: (slotId: string) => void;
+  onExitFineCropCommit: () => void;
 }
 
 const BackgroundCanvasNode: React.FC<{
@@ -69,6 +79,7 @@ const FullscreenPatternNode: React.FC<{
   height: number;
   rotation: number;
   opacity: number;
+  locked: boolean;
   onClick: () => void;
   onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => void;
   onTransformEnd: (e: Konva.KonvaEventObject<Event>) => void;
@@ -81,6 +92,7 @@ const FullscreenPatternNode: React.FC<{
   height,
   rotation,
   opacity,
+  locked,
   onClick,
   onDragEnd,
   onTransformEnd,
@@ -107,11 +119,12 @@ const FullscreenPatternNode: React.FC<{
       height={height}
       rotation={rotation}
       opacity={opacity}
-      draggable
-      onClick={onClick}
-      onTap={onClick}
-      onDragEnd={onDragEnd}
-      onTransformEnd={onTransformEnd}
+      listening={!locked}
+      draggable={!locked}
+      onClick={locked ? undefined : onClick}
+      onTap={locked ? undefined : onClick}
+      onDragEnd={locked ? undefined : onDragEnd}
+      onTransformEnd={locked ? undefined : onTransformEnd}
     />
   );
 };
@@ -124,6 +137,7 @@ const StaticUrlImageNode: React.FC<{
   height: number;
   rotation: number;
   opacity: number;
+  locked: boolean;
   onClick: () => void;
   onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => void;
   onTransformEnd: (e: Konva.KonvaEventObject<Event>) => void;
@@ -136,6 +150,7 @@ const StaticUrlImageNode: React.FC<{
   height,
   rotation,
   opacity,
+  locked,
   onClick,
   onDragEnd,
   onTransformEnd,
@@ -169,11 +184,12 @@ const StaticUrlImageNode: React.FC<{
       height={height}
       rotation={rotation}
       opacity={opacity}
-      draggable
-      onClick={onClick}
-      onTap={onClick}
-      onDragEnd={onDragEnd}
-      onTransformEnd={onTransformEnd}
+      listening={!locked}
+      draggable={!locked}
+      onClick={locked ? undefined : onClick}
+      onTap={locked ? undefined : onClick}
+      onDragEnd={locked ? undefined : onDragEnd}
+      onTransformEnd={locked ? undefined : onTransformEnd}
     />
   );
 };
@@ -181,18 +197,30 @@ const StaticUrlImageNode: React.FC<{
 const PhotoSlotNode: React.FC<{
   layer: PhotoSlotLayer;
   isSelected: boolean;
-  photoEditMode: "frame" | "crop";
+  isFrameLocked: boolean;
+  photoEditMode: "content" | "frame";
+  isFineCropTarget: boolean;
+  dimmed: boolean;
   onSelect: () => void;
-  onEmptyClick: () => void;
+  onEmptyDblClick: () => void;
+  onFilledDblClick: () => void;
   onUpdateLayer: (patch: Partial<PhotoSlotLayer>, commitHistory?: boolean) => void;
+  onLiveCropTransform?: (tf: PhotoTransform | null) => void;
+  onPhotoCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
   nodeRef: (node: Konva.Group | null) => void;
 }> = ({
   layer,
   isSelected,
+  isFrameLocked,
   photoEditMode,
+  isFineCropTarget,
+  dimmed,
   onSelect,
-  onEmptyClick,
+  onEmptyDblClick,
+  onFilledDblClick,
   onUpdateLayer,
+  onLiveCropTransform,
+  onPhotoCanvasReady,
   nodeRef,
 }) => {
   const [filteredCanvas, setFilteredCanvas] = useState<HTMLCanvasElement | null>(null);
@@ -215,8 +243,29 @@ const PhotoSlotNode: React.FC<{
     };
   }, [layer.assetId, layer.filterId]);
 
-  const tf = layer.photoTransform ?? { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 };
-  const cropModeActive = isSelected && photoEditMode === "crop" && Boolean(layer.assetId);
+  useEffect(() => {
+    if (isFineCropTarget) {
+      onPhotoCanvasReady?.(filteredCanvas);
+    }
+  }, [isFineCropTarget, filteredCanvas, onPhotoCanvasReady]);
+
+  const rawTf = layer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+  const tf = useMemo(() => {
+    if (!filteredCanvas) return rawTf;
+    return clampPhotoTransform(
+      rawTf,
+      filteredCanvas.width,
+      filteredCanvas.height,
+      layer.width,
+      layer.height
+    );
+  }, [rawTf, filteredCanvas, layer.width, layer.height]);
+
+  const hasPhoto = Boolean(layer.assetId);
+  // Content pan mode is the default for all filled photos (always enforced when frame is locked or in fine crop mode)
+  const contentPanActive =
+    hasPhoto && (isFineCropTarget || isFrameLocked || photoEditMode === "content");
+  const frameDraggable = !isFrameLocked && !contentPanActive && !isFineCropTarget;
 
   let drawW = layer.width;
   let drawH = layer.height;
@@ -241,10 +290,13 @@ const PhotoSlotNode: React.FC<{
       width={layer.width}
       height={layer.height}
       rotation={layer.rotation}
-      opacity={layer.opacity}
-      draggable={!cropModeActive}
+      opacity={dimmed ? layer.opacity * 0.28 : layer.opacity}
+      draggable={frameDraggable}
       clipFunc={(ctx) => {
-        const r = Math.max(0, Math.min(layer.cornerRadius ?? 0, layer.width / 2, layer.height / 2));
+        const r = Math.max(
+          0,
+          Math.min(layer.cornerRadius ?? 0, layer.width / 2, layer.height / 2)
+        );
         ctx.beginPath();
         ctx.moveTo(r, 0);
         ctx.lineTo(layer.width - r, 0);
@@ -257,6 +309,10 @@ const PhotoSlotNode: React.FC<{
         ctx.quadraticCurveTo(0, 0, r, 0);
         ctx.closePath();
       }}
+      onMouseDown={(e) => {
+        e.cancelBubble = true;
+        if (!isSelected) onSelect();
+      }}
       onClick={(e) => {
         e.cancelBubble = true;
         onSelect();
@@ -264,15 +320,35 @@ const PhotoSlotNode: React.FC<{
       onDblClick={(e) => {
         e.cancelBubble = true;
         onSelect();
-        onEmptyClick();
+        if (hasPhoto) onFilledDblClick();
+        else onEmptyDblClick();
       }}
       onDblTap={(e) => {
         e.cancelBubble = true;
         onSelect();
-        onEmptyClick();
+        if (hasPhoto) onFilledDblClick();
+        else onEmptyDblClick();
+      }}
+      onWheel={(e) => {
+        if (!hasPhoto || !filteredCanvas || (!isSelected && !isFineCropTarget)) return;
+        e.evt.preventDefault();
+        e.cancelBubble = true;
+        const factor = e.evt.deltaY < 0 ? 1.07 : 1 / 1.07;
+        const nextTf = clampPhotoTransform(
+          {
+            ...tf,
+            scale: tf.scale * factor,
+          },
+          filteredCanvas.width,
+          filteredCanvas.height,
+          layer.width,
+          layer.height
+        );
+        if (isFineCropTarget) onLiveCropTransform?.(nextTf);
+        onUpdateLayer({ photoTransform: nextTf }, false);
       }}
       onDragEnd={(e) => {
-        if (cropModeActive) return;
+        if (!frameDraggable) return;
         const node = e.target;
         onUpdateLayer(
           {
@@ -283,6 +359,7 @@ const PhotoSlotNode: React.FC<{
         );
       }}
       onTransformEnd={(e) => {
+        if (isFrameLocked) return;
         const node = e.target;
         const sx = node.scaleX();
         const sy = node.scaleY();
@@ -290,6 +367,9 @@ const PhotoSlotNode: React.FC<{
         node.scaleY(1);
         const nextW = Math.max(40, Math.round(layer.width * sx));
         const nextH = Math.max(40, Math.round(layer.height * sy));
+        const nextTf = filteredCanvas
+          ? clampPhotoTransform(tf, filteredCanvas.width, filteredCanvas.height, nextW, nextH)
+          : tf;
         onUpdateLayer(
           {
             width: nextW,
@@ -297,12 +377,13 @@ const PhotoSlotNode: React.FC<{
             x: Math.round(node.x() - nextW / 2),
             y: Math.round(node.y() - nextH / 2),
             rotation: Math.round(node.rotation() * 10) / 10,
+            ...(hasPhoto ? { photoTransform: nextTf } : {}),
           },
           true
         );
       }}
     >
-      {!layer.assetId ? (
+      {!hasPhoto ? (
         <>
           <Rect
             x={0}
@@ -341,20 +422,54 @@ const PhotoSlotNode: React.FC<{
               scaleX={tf.scale}
               scaleY={tf.scale}
               rotation={tf.rotation}
-              draggable={cropModeActive}
+              draggable={contentPanActive}
+              onDragStart={(e) => {
+                e.cancelBubble = true;
+                if (!isSelected) onSelect();
+              }}
+              onDragMove={(e) => {
+                e.cancelBubble = true;
+                const imgNode = e.target;
+                const candidate: PhotoTransform = {
+                  ...tf,
+                  offsetX: imgNode.x() - layer.width / 2,
+                  offsetY: imgNode.y() - layer.height / 2,
+                };
+                const clamped = clampPhotoTransform(
+                  candidate,
+                  filteredCanvas.width,
+                  filteredCanvas.height,
+                  layer.width,
+                  layer.height
+                );
+                imgNode.x(layer.width / 2 + clamped.offsetX);
+                imgNode.y(layer.height / 2 + clamped.offsetY);
+                if (isFineCropTarget) {
+                  onLiveCropTransform?.(clamped);
+                }
+              }}
               onDragEnd={(e) => {
                 e.cancelBubble = true;
                 const imgNode = e.target;
-                onUpdateLayer(
-                  {
-                    photoTransform: {
-                      ...tf,
-                      offsetX: Math.round(imgNode.x() - layer.width / 2),
-                      offsetY: Math.round(imgNode.y() - layer.height / 2),
-                    },
-                  },
-                  true
+                const candidate: PhotoTransform = {
+                  ...tf,
+                  offsetX: imgNode.x() - layer.width / 2,
+                  offsetY: imgNode.y() - layer.height / 2,
+                };
+                const clamped = clampPhotoTransform(
+                  candidate,
+                  filteredCanvas.width,
+                  filteredCanvas.height,
+                  layer.width,
+                  layer.height
                 );
+                imgNode.x(layer.width / 2 + clamped.offsetX);
+                imgNode.y(layer.height / 2 + clamped.offsetY);
+                if (isFineCropTarget) {
+                  onLiveCropTransform?.(clamped);
+                }
+                // In Fine Crop mode, commit history once when user clicks "完成"
+                onUpdateLayer({ photoTransform: clamped }, !isFineCropTarget);
               }}
             />
           )}
@@ -370,9 +485,12 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   zoom,
   selectedLayerId,
   photoEditMode,
+  fineCropSlotId,
   onSelectLayer,
   onUpdateLayer,
   onEmptySlotClick,
+  onEnterFineCrop,
+  onExitFineCropCommit,
 }) => {
   const spec = ASPECT_SPECS[aspectRatio];
   const nodeMapRef = useRef<Map<string, Konva.Node>>(new Map());
@@ -381,6 +499,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [textDraft, setTextDraft] = useState<string>("");
+  const [fineCropCanvas, setFineCropCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [liveCropTransform, setLiveCropTransform] = useState<PhotoTransform | null>(null);
 
   const sortedLayers = useMemo(
     () => [...page.layers].sort((a, b) => a.zIndex - b.zIndex),
@@ -392,10 +512,36 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     [page.layers, selectedLayerId]
   );
 
+  const fineCropLayer = useMemo(
+    () =>
+      fineCropSlotId
+        ? (page.layers.find(
+            (l) => l.id === fineCropSlotId && l.type === "photoSlot" && Boolean(l.assetId)
+          ) as PhotoSlotLayer | undefined)
+        : undefined,
+    [fineCropSlotId, page.layers]
+  );
+
+  // Reset live drag override when exiting fine crop or when stored transform updates
+  useEffect(() => {
+    setLiveCropTransform(null);
+  }, [fineCropSlotId, fineCropLayer?.photoTransform]);
+
+  // Attach Konva Transformer ONLY to unlocked non-content-panning layers (and never during Fine Crop Mode)
+  const shouldAttachTransformer = useMemo(() => {
+    if (!selectedLayer || editingTextId === selectedLayer.id || fineCropSlotId) return false;
+    const locked = isLayerEffectivelyLocked(selectedLayer);
+    if (locked) return false;
+    if (selectedLayer.type === "photoSlot" && selectedLayer.assetId && photoEditMode === "content") {
+      return false;
+    }
+    return true;
+  }, [selectedLayer, editingTextId, fineCropSlotId, photoEditMode]);
+
   useEffect(() => {
     const tr = trRef.current;
     if (!tr) return;
-    if (!selectedLayerId || editingTextId === selectedLayerId) {
+    if (!shouldAttachTransformer || !selectedLayerId) {
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
       return;
@@ -407,7 +553,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     } else {
       tr.nodes([]);
     }
-  }, [selectedLayerId, sortedLayers, editingTextId]);
+  }, [shouldAttachTransformer, selectedLayerId, sortedLayers]);
 
   const editingTextLayer = useMemo(
     () =>
@@ -435,7 +581,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   const artH = spec.logicalHeight * zoom;
 
   const findPhotoSlotAtLogicalPoint = (lx: number, ly: number): PhotoSlotLayer | null => {
-    // Check topmost photoSlot first (reverse zIndex order), supporting rotated slots
     const slots = [...sortedLayers]
       .reverse()
       .filter((l): l is PhotoSlotLayer => l.type === "photoSlot");
@@ -463,9 +608,42 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     const hitSlot = findPhotoSlotAtLogicalPoint(lx, ly);
     if (hitSlot) {
       onSelectLayer(hitSlot.id);
-      onEmptySlotClick(hitSlot.id);
+      if (hitSlot.assetId) onEnterFineCrop(hitSlot.id);
+      else onEmptySlotClick(hitSlot.id);
     }
   };
+
+  // Compute Fine Crop overflow preview geometry
+  const fineCropOverlay = useMemo(() => {
+    if (!fineCropLayer || !fineCropCanvas) return null;
+    const raw = liveCropTransform ?? fineCropLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+    const tf = clampPhotoTransform(
+      raw,
+      fineCropCanvas.width,
+      fineCropCanvas.height,
+      fineCropLayer.width,
+      fineCropLayer.height
+    );
+    const baseScale = computeCoverFitScale(
+      fineCropCanvas.width,
+      fineCropCanvas.height,
+      fineCropLayer.width,
+      fineCropLayer.height
+    );
+    return {
+      layer: fineCropLayer,
+      canvas: fineCropCanvas,
+      tf,
+      drawW: fineCropCanvas.width * baseScale,
+      drawH: fineCropCanvas.height * baseScale,
+    };
+  }, [fineCropLayer, fineCropCanvas, liveCropTransform]);
+
+  // Subtle selection outline for a selected PhotoSlot when Transformer is not attached (locked or content-pan mode)
+  const selectedPhotoOutline =
+    selectedLayer?.type === "photoSlot" && !shouldAttachTransformer && !fineCropSlotId
+      ? selectedLayer
+      : null;
 
   return (
     <div
@@ -502,7 +680,11 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
         onMouseDown={(e) => {
           if (e.target === e.target.getStage()) {
             if (editingTextLayer) commitTextEdit();
-            onSelectLayer(null);
+            if (fineCropSlotId) {
+              onExitFineCropCommit();
+            } else {
+              onSelectLayer(null);
+            }
           }
         }}
         onDblClick={handleStageDoubleClick}
@@ -523,7 +705,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           />
         </KonvaLayer>
 
-        {/* Editable Objects Layer */}
+        {/* Editable Objects Layer (rendered strictly in visual zIndex order) */}
         <KonvaLayer
           clipX={0}
           clipY={0}
@@ -531,8 +713,13 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           clipHeight={spec.logicalHeight}
         >
           {sortedLayers.map((layer) => {
+            const isDimmedByFineCrop = Boolean(fineCropSlotId && layer.id !== fineCropSlotId);
+            const effectiveLocked = isLayerEffectivelyLocked(layer);
+
             if (layer.type === "decor") {
               const dec = layer as DecorLayer;
+              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const visOpacity = isDimmedByFineCrop ? dec.opacity * 0.28 : dec.opacity;
               if (dec.shape === "svg" && dec.assetUrl) {
                 return (
                   <StaticUrlImageNode
@@ -543,7 +730,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                     width={dec.width}
                     height={dec.height}
                     rotation={dec.rotation}
-                    opacity={dec.opacity}
+                    opacity={visOpacity}
+                    locked={locked}
                     nodeRef={(n) => {
                       if (n) nodeMapRef.current.set(dec.id, n);
                       else nodeMapRef.current.delete(dec.id);
@@ -596,13 +784,14 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   width={dec.width}
                   height={dec.height}
                   rotation={dec.rotation}
-                  opacity={dec.opacity}
+                  opacity={visOpacity}
                   fill={dec.fill}
                   stroke={dec.stroke}
                   strokeWidth={dec.strokeWidth}
                   cornerRadius={dec.cornerRadius ?? 0}
-                  draggable
-                  onClick={() => onSelectLayer(dec.id)}
+                  listening={!locked}
+                  draggable={!locked}
+                  onClick={locked ? undefined : () => onSelectLayer(dec.id)}
                   onDragEnd={(e) => {
                     onUpdateLayer(
                       dec.id,
@@ -639,19 +828,31 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
             if (layer.type === "photoSlot") {
               const slot = layer as PhotoSlotLayer;
+              const isFineCropTarget = fineCropSlotId === slot.id;
               return (
                 <PhotoSlotNode
                   key={slot.id}
                   layer={slot}
                   isSelected={selectedLayerId === slot.id}
+                  isFrameLocked={effectiveLocked}
                   photoEditMode={photoEditMode}
+                  isFineCropTarget={isFineCropTarget}
+                  dimmed={isDimmedByFineCrop}
                   nodeRef={(n) => {
                     if (n) nodeMapRef.current.set(slot.id, n);
                     else nodeMapRef.current.delete(slot.id);
                   }}
-                  onSelect={() => onSelectLayer(slot.id)}
-                  onEmptyClick={() => onEmptySlotClick(slot.id)}
+                  onSelect={() => {
+                    if (fineCropSlotId && fineCropSlotId !== slot.id) {
+                      onExitFineCropCommit();
+                    }
+                    onSelectLayer(slot.id);
+                  }}
+                  onEmptyDblClick={() => onEmptySlotClick(slot.id)}
+                  onFilledDblClick={() => onEnterFineCrop(slot.id)}
                   onUpdateLayer={(patch, commit) => onUpdateLayer(slot.id, patch, commit)}
+                  onLiveCropTransform={isFineCropTarget ? setLiveCropTransform : undefined}
+                  onPhotoCanvasReady={isFineCropTarget ? setFineCropCanvas : undefined}
                 />
               );
             }
@@ -659,13 +860,18 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             if (layer.type === "sticker") {
               const stk = layer as StickerLayer;
               const isFullscreen = isFullscreenPatternSticker(stk.stickerId);
+              // Locked fullscreen decorative layers stay above photos visually, while passing pointer hits through!
+              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const visOpacity = isDimmedByFineCrop ? stk.opacity * 0.25 : stk.opacity;
+
               const commonProps = {
                 x: stk.x,
                 y: stk.y,
                 width: stk.width,
                 height: stk.height,
                 rotation: stk.rotation,
-                opacity: stk.opacity,
+                opacity: visOpacity,
+                locked,
                 nodeRef: (n: Konva.Image | null) => {
                   if (n) nodeMapRef.current.set(stk.id, n);
                   else nodeMapRef.current.delete(stk.id);
@@ -703,13 +909,21 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 },
               };
               if (isFullscreen) {
-                return <FullscreenPatternNode key={stk.id} stickerId={stk.stickerId} {...commonProps} />;
+                return (
+                  <FullscreenPatternNode
+                    key={stk.id}
+                    stickerId={stk.stickerId}
+                    {...commonProps}
+                  />
+                );
               }
               return <StaticUrlImageNode key={stk.id} url={stk.assetUrl} {...commonProps} />;
             }
 
             if (layer.type === "text") {
               const txt = layer as TextLayer;
+              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const visOpacity = isDimmedByFineCrop ? txt.opacity * 0.28 : txt.opacity;
               const fontStyle =
                 txt.fontWeight === "900"
                   ? "900"
@@ -738,15 +952,20 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   align={txt.align}
                   lineHeight={txt.lineHeight ?? 1.2}
                   rotation={txt.rotation}
-                  opacity={txt.opacity}
-                  draggable
-                  onClick={() => onSelectLayer(txt.id)}
-                  onDblClick={(e) => {
-                    e.cancelBubble = true;
-                    onSelectLayer(txt.id);
-                    setEditingTextId(txt.id);
-                    setTextDraft(txt.content);
-                  }}
+                  opacity={visOpacity}
+                  listening={!locked}
+                  draggable={!locked}
+                  onClick={locked ? undefined : () => onSelectLayer(txt.id)}
+                  onDblClick={
+                    locked
+                      ? undefined
+                      : (e) => {
+                          e.cancelBubble = true;
+                          onSelectLayer(txt.id);
+                          setEditingTextId(txt.id);
+                          setTextDraft(txt.content);
+                        }
+                  }
                   onDragEnd={(e) => {
                     onUpdateLayer(
                       txt.id,
@@ -786,8 +1005,106 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           })}
         </KonvaLayer>
 
-        {/* UI Transformer Overlay (never clipped and never part of export) */}
+        {/* UI Overlay Layer: Fine Crop translucent overflow + Rule-of-Thirds + Selection Outline + Transformer (never exported) */}
         <KonvaLayer>
+          {/* Fine Crop Mode visual guides */}
+          {fineCropOverlay && (
+            <Group
+              x={fineCropOverlay.layer.x + fineCropOverlay.layer.width / 2}
+              y={fineCropOverlay.layer.y + fineCropOverlay.layer.height / 2}
+              offsetX={fineCropOverlay.layer.width / 2}
+              offsetY={fineCropOverlay.layer.height / 2}
+              rotation={fineCropOverlay.layer.rotation}
+              listening={false}
+            >
+              {/* Translucent unclipped overflow photo so user sees cropped-out area */}
+              <KonvaImage
+                image={fineCropOverlay.canvas}
+                x={fineCropOverlay.layer.width / 2 + fineCropOverlay.tf.offsetX}
+                y={fineCropOverlay.layer.height / 2 + fineCropOverlay.tf.offsetY}
+                offsetX={fineCropOverlay.drawW / 2}
+                offsetY={fineCropOverlay.drawH / 2}
+                width={fineCropOverlay.drawW}
+                height={fineCropOverlay.drawH}
+                scaleX={fineCropOverlay.tf.scale}
+                scaleY={fineCropOverlay.tf.scale}
+                rotation={fineCropOverlay.tf.rotation}
+                opacity={0.32}
+                listening={false}
+              />
+
+              {/* Rule-of-thirds composition grid */}
+              {[1 / 3, 2 / 3].map((ratio) => (
+                <React.Fragment key={ratio}>
+                  <Line
+                    points={[
+                      fineCropOverlay.layer.width * ratio,
+                      0,
+                      fineCropOverlay.layer.width * ratio,
+                      fineCropOverlay.layer.height,
+                    ]}
+                    stroke="rgba(255,255,255,0.85)"
+                    strokeWidth={1.4 / zoom}
+                    shadowColor="rgba(0,0,0,0.45)"
+                    shadowBlur={2}
+                    listening={false}
+                  />
+                  <Line
+                    points={[
+                      0,
+                      fineCropOverlay.layer.height * ratio,
+                      fineCropOverlay.layer.width,
+                      fineCropOverlay.layer.height * ratio,
+                    ]}
+                    stroke="rgba(255,255,255,0.85)"
+                    strokeWidth={1.4 / zoom}
+                    shadowColor="rgba(0,0,0,0.45)"
+                    shadowBlur={2}
+                    listening={false}
+                  />
+                </React.Fragment>
+              ))}
+
+              {/* Crisp Photo Frame boundary */}
+              <Rect
+                x={0}
+                y={0}
+                width={fineCropOverlay.layer.width}
+                height={fineCropOverlay.layer.height}
+                cornerRadius={fineCropOverlay.layer.cornerRadius ?? 0}
+                stroke="#0071E3"
+                strokeWidth={2.5 / zoom}
+                shadowColor="rgba(255,255,255,0.9)"
+                shadowBlur={2}
+                listening={false}
+              />
+            </Group>
+          )}
+
+          {/* Subtle selection ring when a locked/content-mode PhotoSlot is selected */}
+          {selectedPhotoOutline && (
+            <Group
+              x={selectedPhotoOutline.x + selectedPhotoOutline.width / 2}
+              y={selectedPhotoOutline.y + selectedPhotoOutline.height / 2}
+              offsetX={selectedPhotoOutline.width / 2}
+              offsetY={selectedPhotoOutline.height / 2}
+              rotation={selectedPhotoOutline.rotation}
+              listening={false}
+            >
+              <Rect
+                x={0}
+                y={0}
+                width={selectedPhotoOutline.width}
+                height={selectedPhotoOutline.height}
+                cornerRadius={selectedPhotoOutline.cornerRadius ?? 0}
+                stroke="#0071E3"
+                strokeWidth={2 / zoom}
+                dash={[8 / zoom, 5 / zoom]}
+                listening={false}
+              />
+            </Group>
+          )}
+
           <Transformer
             ref={trRef}
             keepRatio={Boolean(keepRatio)}
