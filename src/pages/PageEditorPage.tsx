@@ -26,10 +26,12 @@ import {
   ZoomIn,
   ZoomOut,
   Check,
+  AlertTriangle,
 } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type {
   AssetRecord,
+  PageTemplate,
   PhotoSlotLayer,
   StickerLayer,
   StickerMeta,
@@ -48,10 +50,13 @@ import {
   STICKER_CATEGORIES,
 } from "../features/zine/assetsCatalog";
 import { generateId, isSupportedImageFile, resolvePublicAssetUrl } from "../features/zine/photoAssets";
+import { analyzeTemplateSwitch, applyTemplateToPage } from "../features/zine/templates";
 import { renderPageThumbnailDataUrl } from "../features/export/pageRenderer";
 import { savePageAndTouchZine } from "../storage/db";
 import { ZineCanvas } from "../features/editor/ZineCanvas";
 import { Modal } from "../components/Modal";
+import { TemplatesBar } from "../components/TemplatesBar";
+import { PagesBar } from "../components/PagesBar";
 
 type LeftToolTab = "photo" | "filter" | "sticker" | "background" | "text";
 
@@ -61,6 +66,10 @@ interface PageEditorPageProps {
   activePageId: string;
   assets: AssetRecord[];
   onSwitchPage: (pageId: string) => void;
+  onAddPage: () => Promise<void>;
+  onDuplicatePage: (pageId: string) => Promise<void>;
+  onDeletePage: (pageId: string) => Promise<void>;
+  onReorderPages: (fromIndex: number, toIndex: number) => Promise<void>;
   onPageUpdated: (page: ZinePage, zineUpdatedAt?: number) => void;
   onApplyBackgroundToAllPages?: (color: string) => Promise<void>;
   onDeleteAsset?: (assetId: string) => Promise<void>;
@@ -78,6 +87,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   activePageId,
   assets,
   onSwitchPage,
+  onAddPage,
+  onDuplicatePage,
+  onDeletePage,
+  onReorderPages,
   onPageUpdated,
   onApplyBackgroundToAllPages,
   onDeleteAsset,
@@ -106,6 +119,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [explicitSaving, setExplicitSaving] = useState<boolean>(false);
   const [emptySlotPromptId, setEmptySlotPromptId] = useState<string | null>(null);
+  const [pendingTemplateSwitch, setPendingTemplateSwitch] = useState<{
+    template: PageTemplate;
+    filledCount: number;
+    overflowCount: number;
+  } | null>(null);
+  const [pendingDeletePage, setPendingDeletePage] = useState<ZinePage | null>(null);
+  const [pageActionBusy, setPageActionBusy] = useState<boolean>(false);
 
   // Per-session Undo/Redo history for the currently open page
   const [past, setPast] = useState<ZinePage[]>([]);
@@ -260,7 +280,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         (cur) => ({
           ...cur,
           layers: cur.layers.map((l) =>
-            l.id === layerId ? ({ ...l, ...patch } as ZineLayer) : l
+            l.id === layerId
+              ? ({ ...l, ...patch, modifiedByUser: true } as ZineLayer)
+              : l
           ),
         }),
         commitHistory
@@ -332,21 +354,88 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleUndo, handleRedo, handleDeleteSelected, selectedLayerId]);
 
-  const flushBeforeNavigate = async (nextAction: () => void) => {
+  const flushBeforeNavigate = async (nextAction: () => void | Promise<void>) => {
     if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
     setExplicitSaving(true);
     try {
-      if (dirtyRef.current || activePage.status === "edited") {
-        await persistPageDraft(pageRef.current, true);
+      if (dirtyRef.current || activePage.status === "edited" || !activePage.thumbnailDataUrl) {
+        const ok = await persistPageDraft(pageRef.current, true);
+        if (!ok) return;
       }
-      nextAction();
+      await nextAction();
     } finally {
       setExplicitSaving(false);
     }
   };
+
+  const commitTemplateSwitch = useCallback(
+    (tpl: PageTemplate) => {
+      const current = pageRef.current;
+      const { nextPage, overflowAssetIds } = applyTemplateToPage(current, tpl);
+      const nextPast = [...pastRef.current.slice(-39), structuredClone(current)];
+      pastRef.current = nextPast;
+      futureRef.current = [];
+      setPast(nextPast);
+      setFuture([]);
+      setSelectedLayerId(null);
+      setPhotoEditMode("frame");
+      onPageUpdated(nextPage);
+      scheduleAutosave(nextPage);
+
+      if (overflowAssetIds.length > 0) {
+        notify(
+          "warning",
+          `已切换至「${tpl.templateName}」，多出的 ${overflowAssetIds.length} 张照片已安全保留在本工程照片池中`
+        );
+      } else if (tpl.isBlank) {
+        notify("info", "已切换为空白页（保留您的照片与创作内容）");
+      } else {
+        notify("success", `已应用单页模板「${tpl.templateName}」`);
+      }
+    },
+    [onPageUpdated, scheduleAutosave, notify]
+  );
+
+  const handleSelectTemplate = useCallback(
+    (tpl: PageTemplate) => {
+      const current = pageRef.current;
+      const analysis = analyzeTemplateSwitch(current, tpl);
+      if (analysis.overflowCount > 0) {
+        setPendingTemplateSwitch({
+          template: tpl,
+          filledCount: analysis.filledPhotos.length,
+          overflowCount: analysis.overflowCount,
+        });
+        return;
+      }
+      commitTemplateSwitch(tpl);
+    },
+    [commitTemplateSwitch]
+  );
+
+  const handleRequestDeletePage = useCallback(
+    (page: ZinePage) => {
+      if (pages.length <= 1) {
+        notify("warning", "画册至少需要保留 1 页");
+        return;
+      }
+      const hasContent =
+        page.status === "edited" ||
+        page.layers.some((l) => l.type !== "photoSlot" || Boolean(l.assetId));
+      if (hasContent) {
+        setPendingDeletePage(page);
+      } else {
+        setPageActionBusy(true);
+        flushBeforeNavigate(() => onDeletePage(page.id)).finally(() =>
+          setPageActionBusy(false)
+        );
+      }
+    },
+    [pages.length, notify, onDeletePage]
+  );
 
   // Resolve target photo slot for inserting/replacing/filtering photos
   const targetPhotoSlot = useMemo<PhotoSlotLayer | null>(() => {
@@ -373,6 +462,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 filterId,
                 filterIntensity: 1.0,
                 photoTransform: { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 },
+                modifiedByUser: true,
               }
             : l
         ),
@@ -381,15 +471,15 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       return;
     }
 
-    // If page has no photo slot at all, create a new PhotoSlot centered
+    // Blank page or page with no photo slot: create a centered freeform PhotoSlot
     const newId = generateId("lyr");
     const maxZ = activePage.layers.reduce((m, l) => Math.max(m, l.zIndex), 10);
-    const w = Math.round(spec.logicalWidth * 0.6);
-    const h = Math.round(spec.logicalHeight * 0.6);
+    const w = Math.round(spec.logicalWidth * 0.68);
+    const h = Math.round(spec.logicalHeight * 0.68);
     const newSlot: PhotoSlotLayer = {
       id: newId,
       type: "photoSlot",
-      name: "新增照片",
+      name: `照片 ${activePage.layers.filter((l) => l.type === "photoSlot").length + 1}`,
       slotIndex: activePage.layers.filter((l) => l.type === "photoSlot").length,
       x: Math.round((spec.logicalWidth - w) / 2),
       y: Math.round((spec.logicalHeight - h) / 2),
@@ -398,6 +488,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       rotation: 0,
       opacity: 1,
       zIndex: maxZ + 1,
+      origin: "user",
+      modifiedByUser: true,
       assetId,
       filterId,
       filterIntensity: 1.0,
@@ -448,6 +540,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       rotation: 0,
       opacity: isFullscreenDeco ? 0.92 : 1,
       zIndex: maxZ + 1,
+      origin: "user",
+      modifiedByUser: true,
     };
     applyPageChange((cur) => ({
       ...cur,
@@ -484,6 +578,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       rotation: 0,
       opacity: 1,
       zIndex: maxZ + 1,
+      origin: "user",
+      modifiedByUser: true,
     };
     applyPageChange((cur) => ({
       ...cur,
@@ -502,6 +598,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       x: selectedLayer.x + 24,
       y: selectedLayer.y + 24,
       zIndex: maxZ + 1,
+      origin: "user",
+      modifiedByUser: true,
     };
     applyPageChange((cur) => ({
       ...cur,
@@ -564,25 +662,41 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           justifyContent: "space-between",
           gap: 12,
           flexShrink: 0,
+          position: "relative",
+          zIndex: 20,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <button
             className="btn btn-ghost btn-sm"
+            style={{ flexShrink: 0 }}
             disabled={explicitSaving}
             onClick={() => flushBeforeNavigate(onSaveAndExit)}
           >
             <ArrowLeft size={14} /> 返回总览
           </button>
-          <span style={{ width: 1, height: 16, background: "var(--border-hairline)" }} />
-          <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: "-0.01em" }}>{zine.name}</span>
-          <span className="badge badge-accent mono">
+          <span style={{ width: 1, height: 16, background: "var(--border-hairline)", flexShrink: 0 }} />
+          <span
+            style={{
+              fontWeight: 600,
+              fontSize: 14,
+              letterSpacing: "-0.01em",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              maxWidth: 180,
+            }}
+            title={zine.name}
+          >
+            {zine.name}
+          </span>
+          <span className="badge badge-accent mono" style={{ flexShrink: 0 }}>
             P{activePage.index + 1} · {activePage.label}
           </span>
         </div>
 
         {/* Undo / Redo + Save Status */}
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <button
             className="btn btn-ghost btn-icon-sm"
             disabled={past.length === 0}
@@ -727,7 +841,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   </button>
                 </div>
 
-                {targetPhotoSlot && (
+                {targetPhotoSlot ? (
                   <div
                     style={{
                       padding: 8,
@@ -739,6 +853,19 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   >
                     当前目标位：<strong>{targetPhotoSlot.name}</strong>
                     {targetPhotoSlot.assetId ? "（再次选图将替换）" : "（空白待填充）"}
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      padding: 8,
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--bg-elevated)",
+                      fontSize: 11,
+                      color: "var(--text-secondary)",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    当前为空白画布：可直接拍照、导入或点击下方照片池添加照片，也可先在画布下方选择单页模板。
                   </div>
                 )}
 
@@ -995,6 +1122,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                               type: "solid",
                               color: sw.color,
                               patternId: undefined,
+                              customizedByUser: true,
                             },
                           }))
                         }
@@ -1048,6 +1176,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             type: "solid",
                             color: hex,
                             patternId: undefined,
+                            customizedByUser: true,
                           },
                         }))
                       }
@@ -1079,6 +1208,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                           type: "solid",
                           color: e.target.value,
                           patternId: undefined,
+                          customizedByUser: true,
                         },
                       }))
                     }
@@ -1102,6 +1232,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             type: preset.type,
                             color: preset.color,
                             patternId: preset.patternId,
+                            customizedByUser: true,
                           },
                         }))
                       }
@@ -1142,6 +1273,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                         type: cur.background.defaultPatternId ? "paper" : "solid",
                         color: cur.background.defaultColor,
                         patternId: cur.background.defaultPatternId,
+                        customizedByUser: false,
                       },
                     }))
                   }
@@ -1222,10 +1354,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: 10,
               fontSize: 12,
+              flexShrink: 0,
+              overflow: "hidden",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }}>
               {selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
                 <>
                   <div className="seg-track">
@@ -1257,7 +1392,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   </button>
                 </>
               ) : (
-                <span style={{ color: "var(--text-muted)" }}>
+                <span
+                  style={{
+                    color: "var(--text-muted)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   画布逻辑尺寸 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span> · 支持拖拽导入照片、双击文字编辑
                 </span>
               )}
@@ -1332,75 +1474,16 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             />
           </div>
 
-          {/* Bottom compact visual filmstrip page switcher */}
-          <div
-            className="apple-glass"
-            style={{
-              height: 62,
-              padding: "0 14px",
-              borderTop: "1px solid var(--border-hairline)",
-              display: "flex",
-              alignItems: "center",
-              overflowX: "auto",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 auto" }}>
-              {pages.map((p) => {
-                const active = p.id === activePage.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      if (!active) flushBeforeNavigate(() => onSwitchPage(p.id));
-                    }}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 7,
-                      padding: "4px 10px 4px 5px",
-                      borderRadius: 10,
-                      border: active
-                        ? "1.5px solid var(--accent)"
-                        : "1px solid var(--border-subtle)",
-                      background: active ? "var(--accent-soft)" : "#ffffff",
-                      color: active ? "var(--accent)" : "var(--text-secondary)",
-                      fontSize: 11,
-                      fontWeight: active ? 600 : 500,
-                      flexShrink: 0,
-                      boxShadow: active ? "none" : "0 1px 2px rgba(0,0,0,0.03)",
-                      transition: "all 0.15s ease",
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 24,
-                        height: 30,
-                        borderRadius: 3,
-                        overflow: "hidden",
-                        background: p.background.color || "#ffffff",
-                        border: "1px solid rgba(0,0,0,0.1)",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0,
-                      }}
-                    >
-                      {p.thumbnailDataUrl && (
-                        <img
-                          src={p.thumbnailDataUrl}
-                          alt={p.label}
-                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                        />
-                      )}
-                    </span>
-                    <span className="mono">P{p.index + 1}</span>
-                    <span>{p.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* Single-page Templates Bar (below center canvas) */}
+          <TemplatesBar
+            aspectRatio={zine.aspectRatio}
+            currentTemplateId={activePage.templateId}
+            isFreeformEdited={
+              (!activePage.templateId || activePage.templateId === "blank") &&
+              (activePage.layers.length > 0 || Boolean(activePage.background.customizedByUser))
+            }
+            onSelectTemplate={handleSelectTemplate}
+          />
         </main>
 
         {/* Right Inspector & Layers */}
@@ -1873,6 +1956,130 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           </div>
         </aside>
       </div>
+
+      {/* Bottom full-width Pages management bar */}
+      <PagesBar
+        aspectRatio={zine.aspectRatio}
+        pages={pages}
+        activePageId={activePage.id}
+        busy={explicitSaving || pageActionBusy}
+        onSelectPage={(pid) => flushBeforeNavigate(() => onSwitchPage(pid))}
+        onAddPage={() => {
+          setPageActionBusy(true);
+          flushBeforeNavigate(() => onAddPage()).finally(() => setPageActionBusy(false));
+        }}
+        onDuplicatePage={(pid) => {
+          setPageActionBusy(true);
+          flushBeforeNavigate(() => onDuplicatePage(pid)).finally(() =>
+            setPageActionBusy(false)
+          );
+        }}
+        onRequestDeletePage={handleRequestDeletePage}
+        onReorderPages={(fromIdx, toIdx) => {
+          setPageActionBusy(true);
+          flushBeforeNavigate(() => onReorderPages(fromIdx, toIdx)).finally(() =>
+            setPageActionBusy(false)
+          );
+        }}
+      />
+
+      {/* Template switch photo-overflow protection modal */}
+      <Modal
+        open={Boolean(pendingTemplateSwitch)}
+        onClose={() => setPendingTemplateSwitch(null)}
+        title="切换模板 · 照片位数量提示"
+        maxWidth={460}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingTemplateSwitch(null)}
+            >
+              取消切换
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                if (!pendingTemplateSwitch) return;
+                const tpl = pendingTemplateSwitch.template;
+                setPendingTemplateSwitch(null);
+                commitTemplateSwitch(tpl);
+              }}
+            >
+              继续切换（保留照片在照片池）
+            </button>
+          </>
+        }
+      >
+        {pendingTemplateSwitch && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="alert-warning">
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                新模板「<strong>{pendingTemplateSwitch.template.templateName}</strong>」有{" "}
+                <strong>{pendingTemplateSwitch.template.photoSlotCount}</strong> 个照片位，当前页已放置{" "}
+                <strong>{pendingTemplateSwitch.filledCount}</strong> 张照片。
+              </span>
+            </div>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.65 }}>
+              切换后将按顺序保留前 {pendingTemplateSwitch.template.photoSlotCount} 张照片及滤镜；多出的{" "}
+              <strong style={{ color: "var(--text-primary)" }}>
+                {pendingTemplateSwitch.overflowCount} 张照片不会被删除
+              </strong>
+              ，仍安全保存在本工程的「照片池」中，随时可重新选用。您也可以随时使用{" "}
+              <span className="mono">Cmd/Ctrl + Z</span> 撤销本次切换。
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete page confirmation modal */}
+      <Modal
+        open={Boolean(pendingDeletePage)}
+        onClose={() => setPendingDeletePage(null)}
+        title="确认删除页面"
+        maxWidth={420}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPendingDeletePage(null)}
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (!pendingDeletePage) return;
+                const pid = pendingDeletePage.id;
+                setPendingDeletePage(null);
+                setPageActionBusy(true);
+                flushBeforeNavigate(() => onDeletePage(pid)).finally(() =>
+                  setPageActionBusy(false)
+                );
+              }}
+            >
+              确认删除
+            </button>
+          </>
+        }
+      >
+        {pendingDeletePage && (
+          <div style={{ fontSize: 13, lineHeight: 1.65, color: "var(--text-secondary)" }}>
+            确定删除{" "}
+            <strong style={{ color: "var(--text-primary)" }}>
+              P{pendingDeletePage.index + 1}（{pendingDeletePage.label}）
+            </strong>{" "}
+            吗？
+            <br />
+            该页的排版将被移除，但页面中使用的原始照片仍会保留在当前工程的「照片池」中，不会影响其他页面。
+          </div>
+        )}
+      </Modal>
 
       {/* Quick photo chooser when clicking an empty photo slot directly on the canvas */}
       <Modal

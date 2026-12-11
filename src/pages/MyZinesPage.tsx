@@ -212,7 +212,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                     lineHeight: 1.65,
                   }}
                 >
-                  选择 4:3、1:1 或 3:4 画幅创建一本 8 页独立小杂志，可用电脑摄像头拍照或导入照片，随时保存并分多次完成。
+                  选择 4:3、1:1 或 3:4 画幅创建自由页数的独立小杂志，每页可独立套用模板或自由拼贴，可用摄像头拍照或导入照片，随时保存并分多次完成。
                 </div>
               </div>
               <button
@@ -236,7 +236,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                 const pages = zinePagesMap[zine.id] ?? [];
                 const cover = pages[0];
                 const editedCount = pages.filter((p) => p.status === "edited").length;
-                const totalCount = zine.pageIds.length || pages.length || 8;
+                const totalCount = pages.length || zine.pageIds.length || 1;
                 const spec = ASPECT_SPECS[zine.aspectRatio];
                 const pct = Math.min(100, Math.round((editedCount / Math.max(1, totalCount)) * 100));
 
@@ -399,7 +399,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                       >
                         <span className="badge mono">{spec.shortLabel}</span>
                         <span className="mono">
-                          已制作 {editedCount} / {totalCount} 页
+                          共 {totalCount} 页 · 已制作 {editedCount} 页
                         </span>
                       </div>
 

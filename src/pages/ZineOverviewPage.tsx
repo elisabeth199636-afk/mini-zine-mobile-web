@@ -14,6 +14,7 @@ import {
   ArrowUp,
   ArrowDown,
   Trash2,
+  Plus,
 } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type {
@@ -40,6 +41,7 @@ interface ZineOverviewPageProps {
   onBackToLibrary: () => void;
   onRenameZine: (newName: string) => Promise<void>;
   onOpenEditor: (pageId: string, focusSlotId?: string) => void;
+  onAddPage: () => Promise<void>;
   onOpenCameraBatch: () => void;
   onOpenCameraForSlot: (pageId: string, slotId: string) => void;
   onImportFiles: (files: File[]) => Promise<AssetRecord[]>;
@@ -70,6 +72,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
   onBackToLibrary,
   onRenameZine,
   onOpenEditor,
+  onAddPage,
   onOpenCameraBatch,
   onOpenCameraForSlot,
   onImportFiles,
@@ -500,7 +503,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
             </div>
           </div>
 
-          {/* 8-page Grid */}
+          {/* Dynamic Pages Grid */}
           <div
             style={{
               display: "grid",
@@ -562,7 +565,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                       className={`badge ${page.status === "edited" ? "badge-success" : ""}`}
                       style={{ height: 20, fontSize: 11, flexShrink: 0 }}
                     >
-                      {page.status === "edited" ? "已编辑" : "空白模板"}
+                      {page.status === "edited" ? "已编辑" : "空白页"}
                     </span>
                   </div>
 
@@ -619,7 +622,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                     }}
                   >
                     <span className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                      照片位 {filledSlots}/{totalSlots}
+                      {totalSlots > 0 ? `照片位 ${filledSlots}/${totalSlots}` : "自由空白页"}
                     </span>
 
                     <div style={{ display: "flex", gap: 6 }}>
@@ -653,6 +656,46 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                 </div>
               );
             })}
+
+            {/* Add new blank page card */}
+            <button
+              type="button"
+              onClick={onAddPage}
+              style={{
+                minHeight: 310,
+                borderRadius: 16,
+                border: "1.5px dashed var(--border-strong)",
+                background: "var(--bg-panel)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                color: "var(--text-secondary)",
+                transition: "all 0.15s ease",
+              }}
+            >
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: "var(--accent-soft)",
+                  color: "var(--accent)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Plus size={22} />
+              </div>
+              <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+                新增空白页
+              </span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                继承 {spec.ratio} 画幅并进入编辑
+              </span>
+            </button>
           </div>
 
           {/* Project PhotoPool */}
@@ -939,6 +982,46 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                 </div>
               );
             })}
+
+            {/* Add new blank page card */}
+            <button
+              type="button"
+              onClick={onAddPage}
+              style={{
+                minHeight: 310,
+                borderRadius: 16,
+                border: "1.5px dashed var(--border-strong)",
+                background: "var(--bg-panel)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 10,
+                color: "var(--text-secondary)",
+                transition: "all 0.15s ease",
+              }}
+            >
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: "var(--accent-soft)",
+                  color: "var(--accent)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Plus size={22} />
+              </div>
+              <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text-primary)" }}>
+                新增空白页
+              </span>
+              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                继承 {spec.ratio} 画幅并进入编辑
+              </span>
+            </button>
           </div>
         </div>
       </Modal>

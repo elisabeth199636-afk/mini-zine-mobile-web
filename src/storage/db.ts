@@ -69,11 +69,22 @@ export async function getZine(zineId: string): Promise<Zine | undefined> {
   return res as Zine | undefined;
 }
 
-export async function getZinePages(zineId: string): Promise<ZinePage[]> {
+export async function getZinePages(
+  zineId: string,
+  orderedPageIds?: string[]
+): Promise<ZinePage[]> {
   const db = await openDb();
   const tx = db.transaction(STORE_PAGES, "readonly");
   const idx = tx.objectStore(STORE_PAGES).index("zineId");
   const pages = (await reqPromise(idx.getAll(zineId))) as ZinePage[];
+  if (orderedPageIds && orderedPageIds.length > 0) {
+    const orderMap = new Map(orderedPageIds.map((id, i) => [id, i]));
+    return pages.sort((a, b) => {
+      const ia = orderMap.has(a.id) ? orderMap.get(a.id)! : a.index + 10000;
+      const ib = orderMap.has(b.id) ? orderMap.get(b.id)! : b.index + 10000;
+      return ia - ib;
+    });
+  }
   return pages.sort((a, b) => a.index - b.index);
 }
 
@@ -119,6 +130,22 @@ export async function saveMultiplePagesAndZine(
   const tx = db.transaction([STORE_PAGES, STORE_ZINES], "readwrite");
   const pageStore = tx.objectStore(STORE_PAGES);
   for (const p of pages) {
+    pageStore.put(p);
+  }
+  tx.objectStore(STORE_ZINES).put(zine);
+  await txDone(tx);
+}
+
+export async function deletePageAndSaveZine(
+  pageId: string,
+  remainingPages: ZinePage[],
+  zine: Zine
+): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction([STORE_PAGES, STORE_ZINES], "readwrite");
+  const pageStore = tx.objectStore(STORE_PAGES);
+  pageStore.delete(pageId);
+  for (const p of remainingPages) {
     pageStore.put(p);
   }
   tx.objectStore(STORE_ZINES).put(zine);

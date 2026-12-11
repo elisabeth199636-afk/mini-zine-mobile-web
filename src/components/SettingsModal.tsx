@@ -48,12 +48,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             }}
           >
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Mini Zine · PC Web MVP</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Mini Zine · PC Web</div>
               <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-                独立数字小杂志创意影像工作台（纯本地运行，无需注册登录）
+                自由画册与单页模板创意影像工作台（纯本地运行，无需注册登录）
               </div>
             </div>
-            <span className="badge-pill accent">v0.1.0</span>
+            <span className="badge-pill accent">v0.2.0</span>
           </div>
 
           {/* Local Storage */}
@@ -129,14 +129,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
               <span>素材授权与当前版本说明</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-              • <strong>贴纸素材（31 个）：</strong>提取自用户提供的 Illustrator 源文件（贴纸文件.ai），包含像素、霓虹线条、标签票据、数字徽章与点阵装饰。
+              • <strong>贴纸素材（37 个）：</strong>包含像素、霓虹线条、官方邮票/标签 PNG、数字徽章与自适应满屏点阵装饰。
               <br />
               • <strong>LUT 滤镜（6 款）：</strong>来自 DAEDAL Free LUT Packs（33-point .cube，Rec.709），授权协议为{" "}
               <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>。
               <br />
               • <strong>依赖库：</strong>React、Konva.js（MIT）、JSZip（MIT / GPLv3）、Lucide Icons（ISC）。
               <br />
-              • <strong>V0.1.0 已知边界：</strong>暂不包含 AI 静态主体抠图、PDF/MP4 导出、自由增减页数；MasterGo 设计链接因需登录验证，当前 4:3 / 1:1 模板及部分 3:4 内页采用参考样板生成的默认 JSON 版式，后续可直接替换配置文件。
+              • <strong>V0.2.0 当前边界：</strong>已支持自由增减页数、页面复制/删除/拖拽排序及三种画幅独立单页模板库；暂不包含整页真实纸张材质、AI 静态主体抠图、PDF 导出与云端同步。
             </div>
           </div>
         </div>

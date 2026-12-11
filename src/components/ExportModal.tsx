@@ -194,7 +194,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <div className="alert-warning">
               <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                当前选中范围包含 <strong>{blankCountInTarget}</strong> 个未制作空白模板页（导出时将隐藏编辑提示并保留原始模板样式）。如需仅导出已制作页面，可切换上方范围。
+                当前选中范围包含 <strong>{blankCountInTarget}</strong> 个空白页（导出时将隐藏编辑辅助提示并按当前背景导出）。如需仅导出已制作页面，可切换上方范围。
               </span>
             </div>
           )}

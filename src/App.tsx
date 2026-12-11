@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   createZineInDb,
   deleteAssetFromDb,
+  deletePageAndSaveZine,
   deleteZineFromDb,
   getZineAssets,
   getZinePages,
@@ -10,13 +11,18 @@ import {
   savePageAndTouchZine,
   saveZineMeta,
 } from "./storage/db";
+import { ASPECT_SPECS } from "./types/zine";
 import type { AspectRatio, AssetRecord, PhotoSlotLayer, Zine, ZinePage } from "./types/zine";
 import {
+  createBlankPage,
+  createFreeformZine,
+  duplicatePageInstance,
   getNextDefaultZineName,
-  instantiateZineFromTemplate,
+  reindexPages,
 } from "./features/zine/templates";
 import {
   clearPhotoMemoryCacheForZine,
+  generateId,
   ingestImageBlob,
   isSupportedImageFile,
 } from "./features/zine/photoAssets";
@@ -90,7 +96,7 @@ export const App: React.FC = () => {
         const list = await listZines();
         const pagesMap: Record<string, ZinePage[]> = {};
         for (const z of list) {
-          pagesMap[z.id] = await getZinePages(z.id);
+          pagesMap[z.id] = await getZinePages(z.id, z.pageIds);
         }
         if (alive) {
           setZines(list);
@@ -135,19 +141,167 @@ export const App: React.FC = () => {
   const handleCreateZine = async (params: {
     aspectRatio: AspectRatio;
     name: string;
-    defaultBgColor?: string;
   }) => {
-    const { zine, pages } = await instantiateZineFromTemplate(params);
+    const { zine, pages } = createFreeformZine(params);
     await createZineInDb(zine, pages);
     setZines((prev) => [zine, ...prev]);
     setZinePagesMap((prev) => ({ ...prev, [zine.id]: pages }));
     setActiveAssets([]);
     setActiveZineId(zine.id);
-    setActivePageId(null);
+    setActivePageId(pages[0].id);
     setShowCreateModal(false);
-    setView("overview");
-    notify("success", `已创建「${zine.name}」`);
+    setView("editor");
+    notify("success", `已创建「${zine.name}」，可自由创作或选择下方单页模板`);
   };
+
+  const handleAddPage = useCallback(async () => {
+    if (!activeZine) return;
+    setSaveState("saving");
+    try {
+      const curPages = zinePagesMap[activeZine.id] ?? [];
+      const newPage = createBlankPage(activeZine.id, curPages.length);
+      const nextPages = [...curPages, newPage];
+      const now = Date.now();
+      const updatedZine: Zine = {
+        ...activeZine,
+        pageIds: nextPages.map((p) => p.id),
+        updatedAt: now,
+      };
+      await saveMultiplePagesAndZine([newPage], updatedZine);
+      setZinePagesMap((prev) => ({ ...prev, [activeZine.id]: nextPages }));
+      setZines((prev) =>
+        prev
+          .map((z) => (z.id === updatedZine.id ? updatedZine : z))
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+      );
+      setActivePageId(newPage.id);
+      setSaveState("saved");
+      notify("success", `已新增第 ${nextPages.length} 页（空白页）`);
+    } catch (err) {
+      setSaveState("error");
+      notify("error", err instanceof Error ? err.message : "新增页面保存失败");
+    }
+  }, [activeZine, zinePagesMap, notify]);
+
+  const handleDuplicatePage = useCallback(
+    async (pageId: string) => {
+      if (!activeZine) return;
+      const curPages = zinePagesMap[activeZine.id] ?? [];
+      const srcIdx = curPages.findIndex((p) => p.id === pageId);
+      if (srcIdx < 0) return;
+
+      setSaveState("saving");
+      try {
+        const copy = duplicatePageInstance(curPages[srcIdx], srcIdx + 1);
+        const inserted = [...curPages];
+        inserted.splice(srcIdx + 1, 0, copy);
+        const reindexed = reindexPages(inserted);
+        const now = Date.now();
+        const updatedZine: Zine = {
+          ...activeZine,
+          pageIds: reindexed.map((p) => p.id),
+          updatedAt: now,
+        };
+        await saveMultiplePagesAndZine(reindexed, updatedZine);
+        setZinePagesMap((prev) => ({ ...prev, [activeZine.id]: reindexed }));
+        setZines((prev) =>
+          prev
+            .map((z) => (z.id === updatedZine.id ? updatedZine : z))
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+        );
+        setActivePageId(copy.id);
+        setSaveState("saved");
+        notify("success", `已复制第 ${srcIdx + 1} 页为第 ${srcIdx + 2} 页`);
+      } catch (err) {
+        setSaveState("error");
+        notify("error", err instanceof Error ? err.message : "复制页面保存失败");
+      }
+    },
+    [activeZine, zinePagesMap, notify]
+  );
+
+  const handleDeletePage = useCallback(
+    async (pageId: string) => {
+      if (!activeZine) return;
+      const curPages = zinePagesMap[activeZine.id] ?? [];
+      if (curPages.length <= 1) {
+        notify("warning", "画册至少需要保留 1 页");
+        return;
+      }
+      const removeIdx = curPages.findIndex((p) => p.id === pageId);
+      if (removeIdx < 0) return;
+
+      setSaveState("saving");
+      try {
+        const remaining = reindexPages(curPages.filter((p) => p.id !== pageId));
+        const now = Date.now();
+        const updatedZine: Zine = {
+          ...activeZine,
+          pageIds: remaining.map((p) => p.id),
+          updatedAt: now,
+        };
+        await deletePageAndSaveZine(pageId, remaining, updatedZine);
+        setZinePagesMap((prev) => ({ ...prev, [activeZine.id]: remaining }));
+        setZines((prev) =>
+          prev
+            .map((z) => (z.id === updatedZine.id ? updatedZine : z))
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+        );
+        if (activePageId === pageId) {
+          const nextActive = remaining[Math.min(removeIdx, remaining.length - 1)];
+          setActivePageId(nextActive?.id ?? null);
+        }
+        setSaveState("saved");
+        notify("info", `已删除第 ${removeIdx + 1} 页`);
+      } catch (err) {
+        setSaveState("error");
+        notify("error", err instanceof Error ? err.message : "删除页面失败");
+      }
+    },
+    [activeZine, zinePagesMap, activePageId, notify]
+  );
+
+  const handleReorderPages = useCallback(
+    async (fromIndex: number, toIndex: number) => {
+      if (!activeZine || fromIndex === toIndex) return;
+      const curPages = zinePagesMap[activeZine.id] ?? [];
+      if (
+        fromIndex < 0 ||
+        fromIndex >= curPages.length ||
+        toIndex < 0 ||
+        toIndex >= curPages.length
+      ) {
+        return;
+      }
+
+      setSaveState("saving");
+      try {
+        const moved = [...curPages];
+        const [item] = moved.splice(fromIndex, 1);
+        moved.splice(toIndex, 0, item);
+        const reindexed = reindexPages(moved);
+        const now = Date.now();
+        const updatedZine: Zine = {
+          ...activeZine,
+          pageIds: reindexed.map((p) => p.id),
+          updatedAt: now,
+        };
+        await saveMultiplePagesAndZine(reindexed, updatedZine);
+        setZinePagesMap((prev) => ({ ...prev, [activeZine.id]: reindexed }));
+        setZines((prev) =>
+          prev
+            .map((z) => (z.id === updatedZine.id ? updatedZine : z))
+            .sort((a, b) => b.updatedAt - a.updatedAt)
+        );
+        setSaveState("saved");
+        notify("info", `已将页面移动至第 ${toIndex + 1} 页`);
+      } catch (err) {
+        setSaveState("error");
+        notify("error", err instanceof Error ? err.message : "页面排序保存失败");
+      }
+    },
+    [activeZine, zinePagesMap, notify]
+  );
 
   const handleDeleteAssetFromZine = useCallback(
     async (assetId: string) => {
@@ -226,6 +380,7 @@ export const App: React.FC = () => {
             type: "solid",
             color,
             patternId: undefined,
+            customizedByUser: true,
           },
           updatedAt: now,
         };
@@ -471,6 +626,7 @@ export const App: React.FC = () => {
                     filterId: first.filterId || "original",
                     filterIntensity: 1.0,
                     photoTransform: { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 },
+                    modifiedByUser: true,
                   }
                 : l
             ),
@@ -484,6 +640,45 @@ export const App: React.FC = () => {
           notify("success", "已将拍摄照片插入画布");
           return;
         }
+
+        // Blank page with no photo slot yet: create a centered freeform PhotoSlot
+        const spec = ASPECT_SPECS[activeZine.aspectRatio];
+        const maxZ = targetPage.layers.reduce((m, l) => Math.max(m, l.zIndex), 10);
+        const w = Math.round(spec.logicalWidth * 0.68);
+        const h = Math.round(spec.logicalHeight * 0.68);
+        const newSlot: PhotoSlotLayer = {
+          id: generateId("lyr"),
+          type: "photoSlot",
+          name: `照片 ${targetPage.layers.filter((l) => l.type === "photoSlot").length + 1}`,
+          slotIndex: targetPage.layers.filter((l) => l.type === "photoSlot").length,
+          x: Math.round((spec.logicalWidth - w) / 2),
+          y: Math.round((spec.logicalHeight - h) / 2),
+          width: w,
+          height: h,
+          rotation: 0,
+          opacity: 1,
+          zIndex: maxZ + 1,
+          origin: "user",
+          modifiedByUser: true,
+          assetId: first.asset.id,
+          filterId: first.filterId || "original",
+          filterIntensity: 1.0,
+          photoTransform: { offsetX: 0, offsetY: 0, scale: 1, rotation: 0 },
+        };
+        const nextPage: ZinePage = {
+          ...targetPage,
+          status: "edited",
+          updatedAt: now,
+          layers: [...targetPage.layers, newSlot],
+        };
+        nextPage.thumbnailDataUrl = await renderPageThumbnailDataUrl(
+          nextPage,
+          activeZine.aspectRatio
+        );
+        await savePageAndTouchZine(nextPage, activeZine.id, now);
+        handleEditorPageUpdated(nextPage, now);
+        notify("success", "已将拍摄照片添加至当前画布");
+        return;
       }
     }
 
@@ -552,6 +747,10 @@ export const App: React.FC = () => {
             setActivePageId(pageId);
             setView("editor");
           }}
+          onAddPage={async () => {
+            await handleAddPage();
+            setView("editor");
+          }}
           onOpenCameraBatch={() =>
             setCameraSession({ mode: "batch", fromView: "overview" })
           }
@@ -581,6 +780,10 @@ export const App: React.FC = () => {
           activePageId={activePageId}
           assets={activeAssets}
           onSwitchPage={(pid) => setActivePageId(pid)}
+          onAddPage={handleAddPage}
+          onDuplicatePage={handleDuplicatePage}
+          onDeletePage={handleDeletePage}
+          onReorderPages={handleReorderPages}
           onPageUpdated={handleEditorPageUpdated}
           onApplyBackgroundToAllPages={handleApplyBackgroundToAllPages}
           onDeleteAsset={handleDeleteAssetFromZine}

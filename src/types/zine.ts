@@ -1,5 +1,5 @@
-export const SCHEMA_VERSION = 1;
-export const TEMPLATE_VERSION = "0.1.0-mvp";
+export const SCHEMA_VERSION = 2;
+export const TEMPLATE_VERSION = "0.2.0";
 
 export type AspectRatio = "4:3" | "1:1" | "3:4";
 
@@ -8,6 +8,8 @@ export type PageRole = "cover" | "inner" | "back";
 export type PageStatus = "blank" | "edited";
 
 export type LayerType = "decor" | "photoSlot" | "sticker" | "text";
+
+export type LayerOrigin = "template" | "user";
 
 export interface PhotoTransform {
   /** Offset relative to slot center in logical canvas px */
@@ -25,6 +27,8 @@ export interface BackgroundConfig {
   patternId?: string;
   defaultColor: string;
   defaultPatternId?: string;
+  /** True when user explicitly changed the page background */
+  customizedByUser?: boolean;
 }
 
 export interface BaseLayer {
@@ -39,6 +43,10 @@ export interface BaseLayer {
   opacity: number;
   zIndex: number;
   locked?: boolean;
+  /** Distinguishes template-instantiated default layers from user-created layers */
+  origin?: LayerOrigin;
+  /** True if user has edited/moved/customized a template-instantiated layer */
+  modifiedByUser?: boolean;
 }
 
 export interface DecorLayer extends BaseLayer {
@@ -90,8 +98,12 @@ export interface ZinePage {
   id: string;
   zineId: string;
   index: number;
-  role: PageRole;
+  /** Optional in V0.2.0 (retained for V0.1.0 legacy zine compatibility) */
+  role?: PageRole;
   label: string;
+  /** ID of the single-page template applied to this page (null or 'blank' for freeform blank page) */
+  templateId?: string | null;
+  templateVersion?: string;
   background: BackgroundConfig;
   layers: ZineLayer[];
   status: PageStatus;
@@ -111,8 +123,9 @@ export interface Zine {
   id: string;
   name: string;
   aspectRatio: AspectRatio;
-  templateId: string;
-  templateVersion: string;
+  /** Optional in V0.2.0 (retained for V0.1.0 legacy zine compatibility) */
+  templateId?: string;
+  templateVersion?: string;
   pageIds: string[];
   photoPool: PhotoPoolItem[];
   createdAt: number;
@@ -228,4 +241,17 @@ export interface TemplateSpec {
   logicalWidth: number;
   logicalHeight: number;
   pages: TemplatePageSpec[];
+}
+
+/** Independent, reusable single-page template (V0.2.0) */
+export interface PageTemplate {
+  templateId: string;
+  templateName: string;
+  aspectRatio: AspectRatio;
+  templateVersion: string;
+  isBlank?: boolean;
+  thumbnail?: string;
+  background: BackgroundConfig;
+  layers: Omit<ZineLayer, "id">[];
+  photoSlotCount: number;
 }

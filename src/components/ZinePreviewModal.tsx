@@ -26,25 +26,36 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
   onEditPage,
   onOpenExport,
 }) => {
-  // Build spreads: Cover (0), Inner spreads ([1,2], [3,4], [5,6]), Back (7)
+  const [viewMode, setViewMode] = useState<"spread" | "single">(
+    pages.length <= 1 ? "single" : "spread"
+  );
+
+  // Build steps dynamically for any page count (1, odd, or even) without assuming fixed cover/back roles
   const spreads: SpreadStep[] = [];
   if (pages.length > 0) {
-    spreads.push({ title: "P1 · 封面", pageIndices: [0] });
-    for (let i = 1; i < pages.length - 1; i += 2) {
-      if (i + 1 < pages.length - 1) {
+    if (viewMode === "single" || pages.length === 1) {
+      for (let i = 0; i < pages.length; i++) {
         spreads.push({
-          title: `P${i + 1} - P${i + 2} · 内页展开`,
-          pageIndices: [i, i + 1],
+          title: `P${i + 1} / ${pages.length}`,
+          pageIndices: [i],
         });
-      } else {
-        spreads.push({ title: `P${i + 1} · 内页`, pageIndices: [i] });
       }
-    }
-    if (pages.length > 1) {
-      spreads.push({
-        title: `P${pages.length} · 封底`,
-        pageIndices: [pages.length - 1],
-      });
+    } else {
+      // Natural zine reading: first page standalone, subsequent pages paired in 2-page spreads
+      spreads.push({ title: `P1 / ${pages.length}`, pageIndices: [0] });
+      for (let i = 1; i < pages.length; i += 2) {
+        if (i + 1 < pages.length) {
+          spreads.push({
+            title: `P${i + 1} - P${i + 2} / ${pages.length}`,
+            pageIndices: [i, i + 1],
+          });
+        } else {
+          spreads.push({
+            title: `P${i + 1} / ${pages.length}`,
+            pageIndices: [i],
+          });
+        }
+      }
     }
   }
 
@@ -53,10 +64,11 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
     spreads.findIndex((s) => s.pageIndices.includes(initialPageIndex))
   );
   const [stepIdx, setStepIdx] = useState(startStep);
+  const safeStepIdx = Math.min(stepIdx, Math.max(0, spreads.length - 1));
   const [renderedUrls, setRenderedUrls] = useState<Record<string, string>>({});
   const [rendering, setRendering] = useState(false);
 
-  const currentSpread = spreads[stepIdx] ?? { title: "", pageIndices: [] };
+  const currentSpread = spreads[safeStepIdx] ?? { title: "", pageIndices: [] };
   const spec = ASPECT_SPECS[zine.aspectRatio];
 
   // On-demand render current spread + adjacent spreads for smooth flipping without loading all pages at once
@@ -64,7 +76,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
     let cancelled = false;
     const indicesToRender = new Set<number>();
     for (const offset of [0, 1, -1]) {
-      const s = spreads[stepIdx + offset];
+      const s = spreads[safeStepIdx + offset];
       if (s) s.pageIndices.forEach((pi) => indicesToRender.add(pi));
     }
 
@@ -101,7 +113,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [stepIdx, pages, zine.aspectRatio]);
+  }, [safeStepIdx, pages, zine.aspectRatio, viewMode]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -152,6 +164,30 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {pages.length > 1 && (
+            <div className="seg-track">
+              <button
+                type="button"
+                className={`seg-btn ${viewMode === "spread" ? "active" : ""}`}
+                onClick={() => {
+                  setViewMode("spread");
+                  setStepIdx(0);
+                }}
+              >
+                双页展开
+              </button>
+              <button
+                type="button"
+                className={`seg-btn ${viewMode === "single" ? "active" : ""}`}
+                onClick={() => {
+                  setViewMode("single");
+                  setStepIdx(0);
+                }}
+              >
+                单页浏览
+              </button>
+            </div>
+          )}
           {onEditPage && currentSpread.pageIndices.length > 0 && (
             <button
               className="btn btn-secondary btn-sm btn-pill"
@@ -192,7 +228,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
             border: "1px solid var(--border-subtle)",
             boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
           }}
-          disabled={stepIdx <= 0}
+          disabled={safeStepIdx <= 0}
           onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
           title="上一页 (←)"
         >
@@ -219,8 +255,8 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
               <div
                 key={page.id}
                 onClick={() => {
-                  if (isSpread && idx === 0 && stepIdx > 0) setStepIdx(stepIdx - 1);
-                  else if (stepIdx < spreads.length - 1) setStepIdx(stepIdx + 1);
+                  if (isSpread && idx === 0 && safeStepIdx > 0) setStepIdx(safeStepIdx - 1);
+                  else if (safeStepIdx < spreads.length - 1) setStepIdx(safeStepIdx + 1);
                 }}
                 style={{
                   height: "min(74vh, 660px)",
@@ -285,7 +321,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
             border: "1px solid var(--border-subtle)",
             boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
           }}
-          disabled={stepIdx >= spreads.length - 1}
+          disabled={safeStepIdx >= spreads.length - 1}
           onClick={() => setStepIdx((i) => Math.min(spreads.length - 1, i + 1))}
           title="下一页 (→)"
         >
@@ -311,9 +347,9 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
           <button
             key={s.title}
             onClick={() => setStepIdx(idx)}
-            className={idx === stepIdx ? "btn btn-primary btn-sm btn-pill" : "btn btn-ghost btn-sm btn-pill"}
+            className={idx === safeStepIdx ? "btn btn-primary btn-sm btn-pill" : "btn btn-ghost btn-sm btn-pill"}
           >
-            {idx === 0 ? "封面" : idx === spreads.length - 1 ? "封底" : `${s.pageIndices.map((p) => `P${p + 1}`).join("-")}`}
+            {s.pageIndices.map((p) => `P${p + 1}`).join("-")}
           </button>
         ))}
         <span style={{ marginLeft: 8, color: "var(--text-muted)" }}>

@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { X, Check, Lock } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type { AspectRatio } from "../types/zine";
-import { MASTERGO_BG_SWATCHES } from "../features/zine/assetsCatalog";
 
 interface CreateZineModalProps {
   defaultName: string;
@@ -10,16 +9,10 @@ interface CreateZineModalProps {
   onCreate: (params: {
     aspectRatio: AspectRatio;
     name: string;
-    defaultBgColor?: string;
   }) => Promise<void>;
 }
 
 const ASPECT_ORDER: AspectRatio[] = ["3:4", "1:1", "4:3"];
-const ASPECT_DEFAULT_BG: Record<AspectRatio, string> = {
-  "3:4": "#29AEFF",
-  "4:3": "#FFF039",
-  "1:1": "#FF52A1",
-};
 
 export const CreateZineModal: React.FC<CreateZineModalProps> = ({
   defaultName,
@@ -27,18 +20,9 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
   onCreate,
 }) => {
   const [selectedRatio, setSelectedRatio] = useState<AspectRatio>("3:4");
-  const [selectedBgColor, setSelectedBgColor] = useState<string>("#29AEFF");
-  const [userPickedBg, setUserPickedBg] = useState<boolean>(false);
   const [name, setName] = useState(defaultName);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const handleSelectRatio = (ratio: AspectRatio) => {
-    setSelectedRatio(ratio);
-    if (!userPickedBg) {
-      setSelectedBgColor(ASPECT_DEFAULT_BG[ratio]);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,7 +33,6 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
       await onCreate({
         aspectRatio: selectedRatio,
         name: name.trim() || defaultName,
-        defaultBgColor: selectedBgColor,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "创建画册失败，请重试");
@@ -61,14 +44,14 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
     <div className="modal-backdrop" onClick={() => !submitting && onClose()}>
       <div
         className="modal-card"
-        style={{ width: 760 }}
+        style={{ width: 720 }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <div>
             <h2 className="modal-title">新建画册 · 选择画幅</h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-secondary)" }}>
-              自动加载对应 8 页默认版式（封面 + 6 内页 + 封底），创建后画幅比例不可更改
+              默认创建 1 张空白页并直接进入编辑器，可在编辑时按需新增页面及为每页独立选择模板
             </p>
           </div>
           <button className="icon-btn" onClick={onClose} disabled={submitting} title="关闭">
@@ -88,13 +71,13 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
               {ASPECT_ORDER.map((ratio) => {
                 const spec = ASPECT_SPECS[ratio];
                 const active = selectedRatio === ratio;
-                const boxW = ratio === "4:3" ? 96 : ratio === "1:1" ? 80 : 66;
-                const boxH = ratio === "4:3" ? 72 : ratio === "1:1" ? 80 : 88;
+                const boxW = ratio === "4:3" ? 96 : ratio === "1:1" ? 78 : 64;
+                const boxH = ratio === "4:3" ? 72 : ratio === "1:1" ? 78 : 85;
                 return (
                   <button
                     key={ratio}
                     type="button"
-                    onClick={() => handleSelectRatio(ratio)}
+                    onClick={() => setSelectedRatio(ratio)}
                     style={{
                       textAlign: "left",
                       padding: 16,
@@ -128,56 +111,49 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                       </span>
                     )}
 
-                    {/* Cover + Spread mini diagram */}
+                    {/* Aspect ratio schematic preview */}
+                    <div
+                      style={{
+                        height: 112,
+                        borderRadius: 10,
+                        background: "var(--bg-stage)",
+                        border: "1px solid var(--border-subtle)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: 10,
+                      }}
+                    >
                       <div
                         style={{
-                          height: 112,
-                          borderRadius: 10,
-                          background: "var(--bg-stage)",
-                          border: "1px solid var(--border-subtle)",
+                          width: boxW,
+                          height: boxH,
+                          borderRadius: 4,
+                          background: "#FFFFFF",
+                          border: active
+                            ? "2px solid var(--accent)"
+                            : "1.5px solid var(--border-strong)",
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                           display: "flex",
+                          flexDirection: "column",
                           alignItems: "center",
                           justifyContent: "center",
-                          gap: 12,
-                          padding: 10,
+                          gap: 3,
                         }}
                       >
-                      {/* Single cover */}
-                      <div
-                        style={{
-                          width: boxW * 0.65,
-                          height: boxH * 0.65,
-                          borderRadius: 3,
-                          background: active ? selectedBgColor : ASPECT_DEFAULT_BG[ratio],
-                          border: "2px solid #fff",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: 9,
-                          fontWeight: 700,
-                          color: "#111827",
-                        }}
-                      >
-                        封面
-                      </div>
-                      {/* Double spread */}
-                      <div style={{ display: "flex", gap: 1 }}>
-                        <div
+                        <span
+                          className="mono"
                           style={{
-                            width: boxW * 0.45,
-                            height: boxH * 0.45,
-                            background: "#fffeee",
-                            borderRadius: "2px 0 0 2px",
+                            fontSize: 13,
+                            fontWeight: 700,
+                            color: active ? "var(--accent)" : "var(--text-primary)",
                           }}
-                        />
-                        <div
-                          style={{
-                            width: boxW * 0.45,
-                            height: boxH * 0.45,
-                            background: "#e2e8f0",
-                            borderRadius: "0 2px 2px 0",
-                          }}
-                        />
+                        >
+                          {ratio}
+                        </span>
+                        <span style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                          空白画布
+                        </span>
                       </div>
                     </div>
 
@@ -205,48 +181,9 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
               })}
             </div>
 
-            {/* MasterGo 5 background colors */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <label style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                默认排版底色（创建后单页编辑器内也可逐页自由更换）
-              </label>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-                {MASTERGO_BG_SWATCHES.map((sw) => {
-                  const active = selectedBgColor.toUpperCase() === sw.color.toUpperCase();
-                  return (
-                    <button
-                      key={sw.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedBgColor(sw.color);
-                        setUserPickedBg(true);
-                      }}
-                      style={{
-                        padding: "8px 10px",
-                        borderRadius: "var(--radius-sm)",
-                        background: sw.color,
-                        border: active ? "2.5px solid #ffffff" : "1.5px solid rgba(0,0,0,0.2)",
-                        boxShadow: active ? "0 0 0 2px var(--accent)" : "none",
-                        color: "#111827",
-                        textAlign: "left",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                      }}
-                    >
-                      <span style={{ fontSize: 11, fontWeight: 700 }}>{sw.label}</span>
-                      <span style={{ fontSize: 10, opacity: 0.78, fontFamily: "monospace" }}>
-                        {sw.color}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <label style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                画册名称（工程名称与封面文字相互独立，之后可随时修改）
+                画册名称（工程名称与页面文字相互独立，之后可随时修改）
               </label>
               <input
                 type="text"
@@ -273,13 +210,11 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
             >
               <Lock size={14} color="var(--accent)" />
               <span>
-                画幅选定创建后将锁定为 <strong>{ASPECT_SPECS[selectedRatio].label}</strong>，内置 8 个默认模板页（支持仅制作部分页面）。
+                画幅创建后固定为 <strong>{ASPECT_SPECS[selectedRatio].label}</strong>，不可更改；整本画册可自由增减页数，每页独立套用模板或自由创作。
               </span>
             </div>
 
-            {error && (
-              <div className="alert-danger">{error}</div>
-            )}
+            {error && <div className="alert-danger">{error}</div>}
           </div>
 
           <div className="modal-footer">
@@ -292,7 +227,7 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
               取消
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? "正在创建..." : "创建画册"}
+              {submitting ? "正在创建..." : "创建并开始编辑"}
             </button>
           </div>
         </form>
