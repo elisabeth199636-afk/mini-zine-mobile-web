@@ -428,14 +428,16 @@ input[type="range"]::-webkit-slider-thumb:hover {
   background: #fafafa;
 }
 
-/* Toast stack */
+/* Toast stack (top-center, never blocks right layers panel or bottom pages bar) */
 .toast-container {
   position: fixed;
-  bottom: 22px;
-  right: 22px;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 2000;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
   pointer-events: none;
 }

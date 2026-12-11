@@ -390,10 +390,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           "warning",
           `已切换至「${tpl.templateName}」，多出的 ${overflowAssetIds.length} 张照片已安全保留在本工程照片池中`
         );
-      } else if (tpl.isBlank) {
-        notify("info", "已切换为空白页（保留您的照片与创作内容）");
-      } else {
-        notify("success", `已应用单页模板「${tpl.templateName}」`);
       }
     },
     [onPageUpdated, scheduleAutosave, notify]

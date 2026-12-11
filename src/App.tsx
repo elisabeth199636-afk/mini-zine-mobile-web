@@ -75,15 +75,16 @@ export const App: React.FC = () => {
   // Hidden fallback import input when camera fails & user clicks "改用本地照片导入"
   const fallbackImportRef = useRef<HTMLInputElement | null>(null);
 
-  // Toast stack
+  // Toast stack (only show warning/error alerts; suppress routine success/info popups that obstruct editing)
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const notify = useCallback(
     (type: ToastMessage["type"], text: string) => {
+      if (type === "success" || type === "info") return;
       const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, type, text }]);
+      setToasts((prev) => [...prev.slice(-1), { id, type, text }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4200);
+      }, 3400);
     },
     []
   );
