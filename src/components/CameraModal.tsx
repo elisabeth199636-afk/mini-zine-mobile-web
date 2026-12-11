@@ -272,9 +272,9 @@ export const CameraModal: React.FC<CameraModalProps> = ({
         {/* Top bar */}
         <div className="modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <Camera size={18} color="#279EFF" />
+            <Camera size={18} color="var(--accent)" />
             <h2 className="modal-title">相机工作台</h2>
-            <span className="badge-pill accent">{spec.shortLabel} 取景框</span>
+            <span className="badge-pill accent mono">{spec.shortLabel} 取景框</span>
             {status === "ready" && <span className="badge-pill success">720P 实时取景中</span>}
           </div>
           <button className="icon-btn" onClick={handleClose} title="关闭相机">
@@ -289,7 +289,7 @@ export const CameraModal: React.FC<CameraModalProps> = ({
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
-            background: "#090b0e",
+            background: "#1c1c1e",
           }}
         >
           {/* Hidden source video */}
@@ -308,9 +308,9 @@ export const CameraModal: React.FC<CameraModalProps> = ({
             }}
           >
             {status === "loading" && (
-              <div style={{ textAlign: "center", color: "var(--text-secondary)" }}>
+              <div style={{ textAlign: "center", color: "#e5e5ea" }}>
                 <div style={{ fontSize: 15, marginBottom: 6 }}>正在申请摄像头权限...</div>
-                <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                <div style={{ fontSize: 12, color: "#a1a1a6" }}>
                   仅请求画面权限，不会开启麦克风
                 </div>
               </div>
@@ -331,8 +331,8 @@ export const CameraModal: React.FC<CameraModalProps> = ({
                   gap: 12,
                 }}
               >
-                <AlertCircle size={36} color="#f87171" />
-                <div style={{ fontWeight: 600, fontSize: 15 }}>无法启动摄像头</div>
+                <AlertCircle size={36} color="var(--danger)" />
+                <div style={{ fontWeight: 600, fontSize: 15, color: "var(--text-primary)" }}>无法启动摄像头</div>
                 <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.55 }}>
                   {errorMsg}
                 </div>
@@ -413,8 +413,8 @@ export const CameraModal: React.FC<CameraModalProps> = ({
                       width: 96,
                       height: 96,
                       borderRadius: "50%",
-                      background: "rgba(0,0,0,0.65)",
-                      border: "3px solid #279EFF",
+                      background: "rgba(29, 29, 31, 0.72)",
+                      border: "3px solid var(--accent)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -520,15 +520,15 @@ export const CameraModal: React.FC<CameraModalProps> = ({
                   width: 56,
                   height: 56,
                   borderRadius: "50%",
-                  background: countdown !== null ? "#ef4444" : "#ffffff",
-                  border: "4px solid #279EFF",
+                  background: countdown !== null ? "var(--danger)" : "#ffffff",
+                  border: "4px solid var(--accent)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: countdown !== null ? "#fff" : "#090b0e",
+                  color: countdown !== null ? "#fff" : "#1d1d1f",
                   fontWeight: 700,
                   fontSize: 12,
-                  boxShadow: "0 4px 16px rgba(39, 158, 255, 0.35)",
+                  boxShadow: "0 4px 16px rgba(0, 113, 227, 0.28)",
                 }}
                 title={countdown !== null ? "点击取消倒计时" : "拍照"}
               >

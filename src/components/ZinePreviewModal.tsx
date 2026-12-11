@@ -123,29 +123,29 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
         position: "fixed",
         inset: 0,
         zIndex: 950,
-        background: "#080a0d",
+        background: "var(--bg-stage)",
         display: "flex",
         flexDirection: "column",
       }}
     >
       {/* Top bar */}
       <div
+        className="apple-glass"
         style={{
           height: 56,
           padding: "0 20px",
-          borderBottom: "1px solid var(--border-subtle)",
-          background: "var(--bg-panel)",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button className="btn btn-secondary btn-sm" onClick={onClose}>
+          <button className="btn btn-secondary btn-sm btn-pill" onClick={onClose}>
             <X size={15} /> 退出预览
           </button>
           <span style={{ fontWeight: 600, fontSize: 15 }}>{zine.name}</span>
-          <span className="badge-pill accent">{spec.shortLabel}</span>
+          <span className="badge-pill accent mono">{spec.shortLabel}</span>
           <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
             {currentSpread.title}
           </span>
@@ -154,7 +154,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {onEditPage && currentSpread.pageIndices.length > 0 && (
             <button
-              className="btn btn-secondary btn-sm"
+              className="btn btn-secondary btn-sm btn-pill"
               onClick={() => {
                 const targetPage = pages[currentSpread.pageIndices[0]];
                 if (targetPage) onEditPage(targetPage.id);
@@ -163,7 +163,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
               <Edit3 size={14} /> 返回编辑当前页
             </button>
           )}
-          <button className="btn btn-primary btn-sm" onClick={onOpenExport}>
+          <button className="btn btn-primary btn-sm btn-pill" onClick={onOpenExport}>
             <Download size={14} /> 导出画册
           </button>
         </div>
@@ -188,8 +188,9 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
             width: 44,
             height: 44,
             borderRadius: "50%",
-            background: "var(--bg-elevated)",
+            background: "#ffffff",
             border: "1px solid var(--border-subtle)",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
           }}
           disabled={stepIdx <= 0}
           onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
@@ -233,9 +234,9 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
                     : 4,
                   boxShadow: isSpread
                     ? idx === 0
-                      ? "-12px 18px 40px rgba(0,0,0,0.55), inset -12px 0 24px rgba(0,0,0,0.14)"
-                      : "12px 18px 40px rgba(0,0,0,0.55), inset 12px 0 24px rgba(0,0,0,0.14)"
-                    : "0 20px 55px rgba(0,0,0,0.65)",
+                      ? "-8px 14px 32px rgba(0,0,0,0.12), inset -10px 0 18px rgba(0,0,0,0.06)"
+                      : "8px 14px 32px rgba(0,0,0,0.12), inset 10px 0 18px rgba(0,0,0,0.06)"
+                    : "0 16px 44px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06)",
                   overflow: "hidden",
                   cursor: "pointer",
                   position: "relative",
@@ -280,8 +281,9 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
             width: 44,
             height: 44,
             borderRadius: "50%",
-            background: "var(--bg-elevated)",
+            background: "#ffffff",
             border: "1px solid var(--border-subtle)",
+            boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
           }}
           disabled={stepIdx >= spreads.length - 1}
           onClick={() => setStepIdx((i) => Math.min(spreads.length - 1, i + 1))}
@@ -293,14 +295,14 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
 
       {/* Bottom pagination */}
       <div
+        className="apple-glass"
         style={{
-          height: 50,
-          borderTop: "1px solid var(--border-subtle)",
-          background: "var(--bg-panel)",
+          height: 52,
+          borderTop: "1px solid var(--border-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: 10,
+          gap: 8,
           fontSize: 12,
           color: "var(--text-secondary)",
         }}
@@ -309,7 +311,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
           <button
             key={s.title}
             onClick={() => setStepIdx(idx)}
-            className={idx === stepIdx ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
+            className={idx === stepIdx ? "btn btn-primary btn-sm btn-pill" : "btn btn-ghost btn-sm btn-pill"}
           >
             {idx === 0 ? "封面" : idx === spreads.length - 1 ? "封底" : `${s.pageIndices.map((p) => `P${p + 1}`).join("-")}`}
           </button>

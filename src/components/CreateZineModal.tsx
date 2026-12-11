@@ -129,19 +129,19 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                     )}
 
                     {/* Cover + Spread mini diagram */}
-                    <div
-                      style={{
-                        height: 112,
-                        borderRadius: 8,
-                        background: "var(--bg-root)",
-                        border: "1px solid var(--border-subtle)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 12,
-                        padding: 10,
-                      }}
-                    >
+                      <div
+                        style={{
+                          height: 112,
+                          borderRadius: 10,
+                          background: "var(--bg-stage)",
+                          border: "1px solid var(--border-subtle)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 12,
+                          padding: 10,
+                        }}
+                      >
                       {/* Single cover */}
                       <div
                         style={{
@@ -250,6 +250,7 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
               </label>
               <input
                 type="text"
+                className="input"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="例如：Untitled Zine 01"
@@ -270,14 +271,14 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                 background: "var(--bg-elevated)",
               }}
             >
-              <Lock size={14} color="#60b8ff" />
+              <Lock size={14} color="var(--accent)" />
               <span>
                 画幅选定创建后将锁定为 <strong>{ASPECT_SPECS[selectedRatio].label}</strong>，内置 8 个默认模板页（支持仅制作部分页面）。
               </span>
             </div>
 
             {error && (
-              <div style={{ color: "#f87171", fontSize: 13 }}>{error}</div>
+              <div className="alert-danger">{error}</div>
             )}
           </div>
 

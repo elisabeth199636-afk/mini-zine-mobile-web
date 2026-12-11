@@ -84,74 +84,77 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
     >
       {/* Top header */}
       <header
+        className="apple-glass"
         style={{
-          height: 60,
+          height: 58,
           padding: "0 28px",
-          borderBottom: "1px solid var(--border-subtle)",
-          background: "var(--bg-panel)",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
           <div
             style={{
-              width: 32,
-              height: 32,
+              width: 30,
+              height: 30,
               borderRadius: 8,
-              background: "var(--accent)",
+              background: "#1d1d1f",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#fff",
-              fontWeight: 900,
-              fontSize: 15,
-              letterSpacing: -0.5,
+              color: "#ffffff",
+              fontWeight: 700,
+              fontSize: 13,
+              letterSpacing: -0.4,
+              boxShadow: "0 1px 3px rgba(0,0,0,0.12)",
             }}
           >
             MZ
           </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 0.2 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+            <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: "-0.015em" }}>
               Mini Zine
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              独立影像小杂志工作台 · PC Web MVP
+            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              独立影像小杂志工作台
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" className="btn btn-ghost btn-pill" onClick={onOpenSettings}>
             <Settings size={15} /> 设置与说明
           </button>
-          <button type="button" className="btn btn-primary" onClick={onOpenCreate}>
-            <Plus size={16} /> 新建画册
+          <button type="button" className="btn btn-primary btn-pill" onClick={onOpenCreate}>
+            <Plus size={15} /> 新建画册
           </button>
         </div>
       </header>
 
       {/* Main content */}
-      <main style={{ flex: 1, overflowY: "auto", padding: "28px 32px" }}>
+      <main style={{ flex: 1, overflowY: "auto", padding: "32px 36px 48px" }}>
         <div style={{ maxWidth: 1280, margin: "0 auto" }}>
           <div
             style={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "flex-end",
               justifyContent: "space-between",
-              marginBottom: 20,
+              marginBottom: 26,
             }}
           >
             <div>
-              <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>我的画册</h1>
-              <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-secondary)" }}>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 600, letterSpacing: "-0.025em" }}>
+                我的画册
+              </h1>
+              <p style={{ margin: "5px 0 0", fontSize: 13, color: "var(--text-secondary)" }}>
                 按最近编辑时间排序 · 所有工程保存在本地浏览器中
               </p>
             </div>
             {zines.length > 0 && (
-              <span className="badge">{zines.length} 本画册</span>
+              <span className="badge mono">{zines.length} 本画册</span>
             )}
           </div>
 
@@ -169,11 +172,12 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
           ) : zines.length === 0 ? (
             <div
               style={{
-                marginTop: 32,
-                padding: "72px 24px",
-                borderRadius: "var(--radius-lg)",
+                marginTop: 24,
+                padding: "76px 24px",
+                borderRadius: 20,
                 border: "1px dashed var(--border-strong)",
                 background: "var(--bg-panel)",
+                boxShadow: "var(--shadow-card)",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -196,14 +200,16 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                 <BookOpen size={26} />
               </div>
               <div>
-                <div style={{ fontSize: 16, fontWeight: 600 }}>还没有创作任何画册</div>
+                <div style={{ fontSize: 17, fontWeight: 600, letterSpacing: "-0.015em" }}>
+                  还没有创作任何画册
+                </div>
                 <div
                   style={{
                     fontSize: 13,
                     color: "var(--text-secondary)",
                     marginTop: 6,
                     maxWidth: 440,
-                    lineHeight: 1.6,
+                    lineHeight: 1.65,
                   }}
                 >
                   选择 4:3、1:1 或 3:4 画幅创建一本 8 页独立小杂志，可用电脑摄像头拍照或导入照片，随时保存并分多次完成。
@@ -211,8 +217,8 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
               </div>
               <button
                 type="button"
-                className="btn btn-primary"
-                style={{ marginTop: 6, height: 38, padding: "0 18px" }}
+                className="btn btn-primary btn-pill"
+                style={{ marginTop: 6, height: 38, padding: "0 20px" }}
                 onClick={onOpenCreate}
               >
                 <Plus size={16} /> 创建第一本画册
@@ -222,8 +228,8 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(248px, 1fr))",
-                gap: 18,
+                gridTemplateColumns: "repeat(auto-fill, minmax(264px, 1fr))",
+                gap: 22,
               }}
             >
               {zines.map((zine) => {
@@ -232,33 +238,32 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                 const editedCount = pages.filter((p) => p.status === "edited").length;
                 const totalCount = zine.pageIds.length || pages.length || 8;
                 const spec = ASPECT_SPECS[zine.aspectRatio];
+                const pct = Math.min(100, Math.round((editedCount / Math.max(1, totalCount)) * 100));
 
                 return (
                   <div
                     key={zine.id}
+                    className="apple-card"
                     style={{
-                      background: "var(--bg-panel)",
-                      border: "1px solid var(--border-subtle)",
-                      borderRadius: "var(--radius-md)",
+                      borderRadius: "var(--radius-lg)",
                       overflow: "visible",
                       position: "relative",
                       display: "flex",
                       flexDirection: "column",
-                      transition: "border-color 0.15s ease, transform 0.15s ease",
                     }}
                   >
                     {/* Cover preview clickable */}
                     <div
                       onClick={() => onOpenZine(zine.id)}
                       style={{
-                        height: 220,
-                        background: "#0d0f12",
+                        height: 228,
+                        background: "var(--bg-stage)",
                         borderBottom: "1px solid var(--border-subtle)",
-                        borderRadius: "var(--radius-md) var(--radius-md) 0 0",
+                        borderRadius: "var(--radius-lg) var(--radius-lg) 0 0",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: 14,
+                        padding: 18,
                         cursor: "pointer",
                         overflow: "hidden",
                       }}
@@ -272,29 +277,29 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                             maxHeight: "100%",
                             objectFit: "contain",
                             borderRadius: 4,
-                            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+                            boxShadow: "var(--shadow-paper)",
                           }}
                         />
                       ) : (
                         <div
                           style={{
                             aspectRatio: zine.aspectRatio.replace(":", " / "),
-                            height: zine.aspectRatio === "4:3" ? 130 : 176,
-                            background: cover?.background.color || "#279EFF",
+                            height: zine.aspectRatio === "4:3" ? 132 : 176,
+                            background: cover?.background.color || "#29AEFF",
                             borderRadius: 4,
                             display: "flex",
                             flexDirection: "column",
                             alignItems: "center",
                             justifyContent: "center",
                             padding: 12,
-                            color: "rgba(255,255,255,0.85)",
+                            color: "rgba(29,29,31,0.82)",
                             fontSize: 12,
                             fontWeight: 600,
-                            boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
+                            boxShadow: "var(--shadow-paper)",
                           }}
                         >
-                          <span>{spec.shortLabel}</span>
-                          <span style={{ fontSize: 11, opacity: 0.75, marginTop: 4 }}>
+                          <span className="mono">{spec.shortLabel}</span>
+                          <span style={{ fontSize: 11, opacity: 0.72, marginTop: 4 }}>
                             点击打开画册
                           </span>
                         </div>
@@ -302,13 +307,14 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                     </div>
 
                     {/* Metadata */}
-                    <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ padding: "14px 16px 15px", display: "flex", flexDirection: "column", gap: 10 }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <div
                           onClick={() => onOpenZine(zine.id)}
                           style={{
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: 600,
+                            letterSpacing: "-0.01em",
                             cursor: "pointer",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -340,13 +346,14 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                                 position: "absolute",
                                 right: 0,
                                 top: "100%",
-                                marginTop: 4,
-                                width: 136,
-                                background: "var(--bg-elevated)",
-                                border: "1px solid var(--border-strong)",
-                                borderRadius: "var(--radius-sm)",
-                                boxShadow: "0 12px 28px rgba(0,0,0,0.5)",
-                                padding: 4,
+                                marginTop: 6,
+                                width: 140,
+                                background: "rgba(255, 255, 255, 0.96)",
+                                backdropFilter: "blur(16px)",
+                                border: "1px solid var(--border-subtle)",
+                                borderRadius: 12,
+                                boxShadow: "var(--shadow-popover)",
+                                padding: 5,
                                 zIndex: 50,
                                 display: "flex",
                                 flexDirection: "column",
@@ -356,7 +363,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-sm"
-                                style={{ justifyContent: "flex-start" }}
+                                style={{ justifyContent: "flex-start", color: "var(--text-primary)" }}
                                 onClick={() => {
                                   setMenuOpenId(null);
                                   setRenameTarget(zine);
@@ -368,7 +375,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-sm"
-                                style={{ justifyContent: "flex-start", color: "#fca5a5" }}
+                                style={{ justifyContent: "flex-start", color: "var(--danger-text)" }}
                                 onClick={() => {
                                   setMenuOpenId(null);
                                   setDeleteTarget(zine);
@@ -386,14 +393,34 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                           display: "flex",
                           alignItems: "center",
                           justifyContent: "space-between",
-                          fontSize: 11,
+                          fontSize: 12,
                           color: "var(--text-secondary)",
                         }}
                       >
-                        <span className="badge">{spec.shortLabel}</span>
-                        <span>
+                        <span className="badge mono">{spec.shortLabel}</span>
+                        <span className="mono">
                           已制作 {editedCount} / {totalCount} 页
                         </span>
+                      </div>
+
+                      {/* Slim Apple progress track */}
+                      <div
+                        style={{
+                          height: 4,
+                          borderRadius: 999,
+                          background: "var(--bg-stage)",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: pct >= 100 ? "var(--success)" : "var(--accent)",
+                            transition: "width 0.25s ease",
+                          }}
+                        />
                       </div>
 
                       <div
@@ -406,7 +433,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
                         }}
                       >
                         <Clock size={11} />
-                        <span>最近编辑 {formatDateTime(zine.updatedAt)}</span>
+                        <span className="mono">最近编辑 {formatDateTime(zine.updatedAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -491,7 +518,7 @@ export const MyZinesPage: React.FC<MyZinesPageProps> = ({
           吗？
           <br />
           删除后，浏览器本地保存的工程排版及关联照片将被移除且
-          <strong style={{ color: "#fca5a5" }}>不可恢复</strong>
+          <strong style={{ color: "var(--danger-text)" }}>不可恢复</strong>
           （已导出下载到电脑的图片不受影响）。
         </div>
       </Modal>

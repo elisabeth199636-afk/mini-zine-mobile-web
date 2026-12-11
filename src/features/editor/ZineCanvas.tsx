@@ -302,8 +302,8 @@ const PhotoSlotNode: React.FC<{
             y={0}
             width={layer.width}
             height={layer.height}
-            fill="#E5E7EB"
-            stroke="#64748B"
+            fill="#F2F2F7"
+            stroke="#AEAEB2"
             strokeWidth={2}
             dash={[12, 8]}
             cornerRadius={layer.cornerRadius ?? 0}
@@ -315,7 +315,7 @@ const PhotoSlotNode: React.FC<{
             text={`+ ${layer.placeholderLabel || "点击添加照片"}`}
             fontSize={28}
             fontStyle="bold"
-            fill="#475569"
+            fill="#6E6E73"
             align="center"
           />
         </>
@@ -445,8 +445,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           top: STAGE_PAD,
           width: artW,
           height: artH,
-          boxShadow: "0 20px 60px rgba(0, 0, 0, 0.65)",
-          borderRadius: 2,
+          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.06), 0 18px 42px rgba(0, 0, 0, 0.12)",
+          borderRadius: 3,
           pointerEvents: "none",
           background: "#fff",
         }}
@@ -752,9 +752,9 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             rotateAnchorOffset={26}
             rotationSnaps={[0, 45, 90, 135, 180, -45, -90, -135]}
             rotationSnapTolerance={4}
-            borderStroke="#279EFF"
+            borderStroke="#0071E3"
             borderStrokeWidth={1.5}
-            anchorStroke="#279EFF"
+            anchorStroke="#0071E3"
             anchorFill="#FFFFFF"
             anchorSize={10}
             anchorCornerRadius={5}
@@ -795,8 +795,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             color: editingTextLayer.color,
             textAlign: editingTextLayer.align,
             lineHeight: editingTextLayer.lineHeight ?? 1.2,
-            background: "rgba(15, 23, 42, 0.35)",
-            border: "1.5px dashed #279EFF",
+            background: "rgba(255, 255, 255, 0.72)",
+            border: "1.5px dashed #0071E3",
             borderRadius: 4,
             padding: 2,
             resize: "none",

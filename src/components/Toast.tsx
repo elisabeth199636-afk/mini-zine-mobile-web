@@ -18,10 +18,10 @@ export const ToastStack: React.FC<ToastStackProps> = ({ toasts, onDismiss }) => 
     <div className="toast-container">
       {toasts.map((t) => (
         <div key={t.id} className={`toast-item ${t.type}`}>
-          {t.type === "success" && <CheckCircle2 size={16} color="#22c55e" />}
-          {t.type === "error" && <AlertCircle size={16} color="#ef4444" />}
-          {t.type === "warning" && <AlertCircle size={16} color="#f59e0b" />}
-          {t.type === "info" && <Info size={16} color="#279eff" />}
+          {t.type === "success" && <CheckCircle2 size={16} color="#28cd41" />}
+          {t.type === "error" && <AlertCircle size={16} color="#ff3b30" />}
+          {t.type === "warning" && <AlertCircle size={16} color="#ff9f0a" />}
+          {t.type === "info" && <Info size={16} color="#0071e3" />}
           <span style={{ flex: 1, lineHeight: 1.4 }}>{t.text}</span>
           <button
             type="button"

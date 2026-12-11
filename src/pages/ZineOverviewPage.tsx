@@ -311,11 +311,11 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
 
       {/* Top Bar */}
       <header
+        className="apple-glass"
         style={{
           height: 58,
-          padding: "0 20px",
-          background: "var(--bg-panel)",
-          borderBottom: "1px solid var(--border-subtle)",
+          padding: "0 22px",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -323,10 +323,12 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
           flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-          <button className="btn btn-secondary btn-sm" onClick={onBackToLibrary}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <button className="btn btn-ghost btn-sm" onClick={onBackToLibrary}>
             <ArrowLeft size={14} /> 我的画册
           </button>
+
+          <span style={{ width: 1, height: 16, background: "var(--border-hairline)" }} />
 
           {editingName ? (
             <input
@@ -358,6 +360,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                 borderRadius: 6,
                 fontSize: 15,
                 fontWeight: 600,
+                letterSpacing: "-0.01em",
               }}
               title="点击重命名画册工程"
             >
@@ -368,7 +371,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
             </button>
           )}
 
-          <span className="badge badge-accent">{spec.shortLabel}</span>
+          <span className="badge mono">{spec.shortLabel}</span>
 
           {saveState === "saved" && (
             <span className="badge badge-success">
@@ -382,20 +385,20 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <button className="btn btn-secondary btn-sm" onClick={onOpenCameraBatch}>
+          <button className="btn btn-secondary btn-sm btn-pill" onClick={onOpenCameraBatch}>
             <Camera size={14} /> 拍照取材
           </button>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm btn-pill"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
           >
             <Upload size={14} /> {importing ? "导入中..." : "批量导入照片"}
           </button>
-          <button className="btn btn-secondary btn-sm" onClick={onOpenPreview}>
+          <button className="btn btn-secondary btn-sm btn-pill" onClick={onOpenPreview}>
             <BookOpen size={14} /> 翻页预览
           </button>
-          <button className="btn btn-primary btn-sm" onClick={onOpenExport}>
+          <button className="btn btn-primary btn-sm btn-pill" onClick={onOpenExport}>
             <Download size={14} /> 导出
           </button>
         </div>
@@ -407,7 +410,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: "20px 28px 36px",
+          padding: "24px 32px 44px",
           position: "relative",
         }}
       >
@@ -417,8 +420,9 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
               position: "fixed",
               inset: 0,
               zIndex: 900,
-              background: "rgba(39, 158, 255, 0.16)",
-              border: "3px dashed #279EFF",
+              background: "rgba(0, 113, 227, 0.08)",
+              backdropFilter: "blur(4px)",
+              border: "2.5px dashed var(--accent)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -427,12 +431,14 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
           >
             <div
               style={{
-                padding: "18px 28px",
-                borderRadius: "var(--radius-lg)",
-                background: "var(--bg-panel)",
-                border: "1px solid var(--accent)",
-                fontSize: 16,
+                padding: "16px 28px",
+                borderRadius: "var(--radius-pill)",
+                background: "#ffffff",
+                border: "1px solid var(--accent-border)",
+                boxShadow: "var(--shadow-popover)",
+                fontSize: 15,
                 fontWeight: 600,
+                color: "var(--accent)",
               }}
             >
               松手即可导入照片并按顺序填入空白照片位
@@ -440,269 +446,295 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
           </div>
         )}
 
-        {/* Progress + Quick tips */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            marginBottom: 18,
-            padding: "12px 16px",
-            borderRadius: "var(--radius-md)",
-            background: "var(--bg-panel)",
-            border: "1px solid var(--border-subtle)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ fontSize: 13 }}>
-              制作进度：<strong>{editedCount}</strong> / {pages.length} 页
-            </div>
-            <div
-              style={{
-                width: 140,
-                height: 6,
-                borderRadius: 999,
-                background: "var(--bg-elevated)",
-                overflow: "hidden",
-              }}
-            >
-              <div
-                style={{
-                  width: `${(editedCount / Math.max(1, pages.length)) * 100}%`,
-                  height: "100%",
-                  background: "var(--accent)",
-                  transition: "width 0.25s ease",
-                }}
-              />
-            </div>
-            <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-              剩余空白照片位：{emptySlots.length} 个
-            </span>
-          </div>
-
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            点击任意页面进入单页编辑器；支持拖拽多张照片到此处批量填充空白位，未制作页面可直接预览或导出。
-          </div>
-        </div>
-
-        {/* 8-page Grid */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-            gap: 18,
-          }}
-        >
-          {pages.map((page) => {
-            const pageEmptySlots = page.layers.filter(
-              (l): l is PhotoSlotLayer => l.type === "photoSlot" && !l.assetId
-            );
-            const totalSlots = page.layers.filter((l) => l.type === "photoSlot").length;
-            const filledSlots = totalSlots - pageEmptySlots.length;
-
-            return (
-              <div
-                key={page.id}
-                style={{
-                  background: "var(--bg-panel)",
-                  border: "1px solid var(--border-subtle)",
-                  borderRadius: "var(--radius-md)",
-                  overflow: "hidden",
-                  display: "flex",
-                  flexDirection: "column",
-                  transition: "border-color 0.15s ease, transform 0.15s ease",
-                }}
-              >
-                {/* Thumbnail clickable area */}
-                <div
-                  onClick={() => onOpenEditor(page.id)}
-                  style={{
-                    padding: 12,
-                    background: "var(--bg-input)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    cursor: "pointer",
-                    position: "relative",
-                    minHeight: 220,
-                  }}
-                >
-                  <div
-                    style={{
-                      width: "100%",
-                      maxHeight: 230,
-                      aspectRatio: `${spec.logicalWidth} / ${spec.logicalHeight}`,
-                      background: page.background.color || "#fff",
-                      borderRadius: 4,
-                      overflow: "hidden",
-                      boxShadow: "0 8px 20px rgba(0,0,0,0.45)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {page.thumbnailDataUrl ? (
-                      <img
-                        src={page.thumbnailDataUrl}
-                        alt={page.label}
-                        style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
-                      />
-                    ) : (
-                      <span style={{ fontSize: 12, color: "#64748b" }}>正在渲染缩略图...</span>
-                    )}
-                  </div>
-
-                  <span
-                    className="badge"
-                    style={{
-                      position: "absolute",
-                      top: 10,
-                      left: 10,
-                      background: "rgba(13, 15, 20, 0.85)",
-                    }}
-                  >
-                    P{page.index + 1} · {page.label}
-                  </span>
-
-                  <span
-                    className={`badge ${page.status === "edited" ? "badge-success" : ""}`}
-                    style={{
-                      position: "absolute",
-                      top: 10,
-                      right: 10,
-                      background:
-                        page.status === "edited"
-                          ? "rgba(20, 83, 45, 0.85)"
-                          : "rgba(13, 15, 20, 0.85)",
-                    }}
-                  >
-                    {page.status === "edited" ? "已编辑" : "空白模板"}
-                  </span>
-                </div>
-
-                {/* Card footer */}
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderTop: "1px solid var(--border-subtle)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                  }}
-                >
-                  <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                    照片位 {filledSlots}/{totalSlots}
-                  </span>
-
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {pageEmptySlots.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() =>
-                          setSlotActionTarget({
-                            pageId: page.id,
-                            pageLabel: page.label,
-                            pageIndex: page.index,
-                            slotId: pageEmptySlots[0].id,
-                            slotName: pageEmptySlots[0].name,
-                          })
-                        }
-                        title="直接为空白照片位添加照片"
-                      >
-                        <ImagePlus size={13} /> 填图
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => onOpenEditor(page.id)}
-                    >
-                      <Edit3 size={13} /> 编辑
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Project PhotoPool */}
-        {zine.photoPool.length > 0 && (
-          <section
+        <div style={{ maxWidth: 1320, margin: "0 auto" }}>
+          {/* Progress + Quick tips */}
+          <div
             style={{
-              marginTop: 26,
-              padding: 16,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              marginBottom: 22,
+              padding: "13px 18px",
+              borderRadius: 14,
               background: "var(--bg-panel)",
-              border: "1px solid var(--border-subtle)",
-              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border-hairline)",
+              boxShadow: "0 1px 4px rgba(0,0,0,0.03)",
             }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 12,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <FolderPlus size={16} color="var(--accent)" />
-                <strong style={{ fontSize: 14 }}>
-                  当前工程照片素材池（{zine.photoPool.length} 张）
-                </strong>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div style={{ fontSize: 13 }}>
+                制作进度：<strong className="mono">{editedCount}</strong>{" "}
+                <span className="mono" style={{ color: "var(--text-secondary)" }}>
+                  / {pages.length}
+                </span>{" "}
+                页
               </div>
-              <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                所有导入或拍摄的原图均持久保存在本地工程中，可在任意单页编辑器内随时调用
+              <div
+                style={{
+                  width: 144,
+                  height: 6,
+                  borderRadius: 999,
+                  background: "var(--bg-stage)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${(editedCount / Math.max(1, pages.length)) * 100}%`,
+                    height: "100%",
+                    borderRadius: 999,
+                    background: "var(--accent)",
+                    transition: "width 0.25s ease",
+                  }}
+                />
+              </div>
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                剩余空白照片位：<strong className="mono">{emptySlots.length}</strong> 个
               </span>
             </div>
 
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-              {zine.photoPool.map((item, idx) => {
-                const ast = assetMap.get(item.assetId);
-                if (!ast) return null;
-                return (
+            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              点击任意页面进入单页编辑器；支持拖拽多张照片到此处批量填充空白位，未制作页面可直接预览或导出。
+            </div>
+          </div>
+
+          {/* 8-page Grid */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(236px, 1fr))",
+              gap: 20,
+            }}
+          >
+            {pages.map((page) => {
+              const pageEmptySlots = page.layers.filter(
+                (l): l is PhotoSlotLayer => l.type === "photoSlot" && !l.assetId
+              );
+              const totalSlots = page.layers.filter((l) => l.type === "photoSlot").length;
+              const filledSlots = totalSlots - pageEmptySlots.length;
+
+              return (
+                <div
+                  key={page.id}
+                  className="apple-card"
+                  style={{
+                    borderRadius: 16,
+                    overflow: "hidden",
+                    display: "flex",
+                    flexDirection: "column",
+                  }}
+                >
+                  {/* External clean page caption header (never obscures artwork) */}
                   <div
-                    key={`${item.assetId}_${idx}`}
                     style={{
-                      width: 78,
-                      height: 78,
-                      borderRadius: 8,
-                      overflow: "hidden",
-                      border: "1px solid var(--border-subtle)",
-                      background: "var(--bg-input)",
-                      position: "relative",
+                      padding: "10px 14px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      borderBottom: "1px solid var(--border-subtle)",
+                      background: "var(--bg-panel)",
                     }}
-                    title={ast.license || "本地照片"}
                   >
-                    <img
-                      src={ast.thumbnailDataUrl}
-                      alt={`素材 ${idx + 1}`}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                      <span
+                        className="mono"
+                        style={{ fontSize: 12, fontWeight: 600, color: "var(--text-primary)" }}
+                      >
+                        P{page.index + 1}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text-secondary)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {page.label}
+                      </span>
+                    </div>
+
                     <span
-                      style={{
-                        position: "absolute",
-                        bottom: 3,
-                        right: 3,
-                        padding: "1px 5px",
-                        borderRadius: 4,
-                        background: "rgba(0,0,0,0.72)",
-                        fontSize: 10,
-                        color: "#e2e8f0",
-                      }}
+                      className={`badge ${page.status === "edited" ? "badge-success" : ""}`}
+                      style={{ height: 20, fontSize: 11, flexShrink: 0 }}
                     >
-                      {item.source === "camera" ? "相机" : "导入"}
+                      {page.status === "edited" ? "已编辑" : "空白模板"}
                     </span>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+
+                  {/* Thumbnail clickable area */}
+                  <div
+                    onClick={() => onOpenEditor(page.id)}
+                    style={{
+                      padding: 16,
+                      background: "var(--bg-stage)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      position: "relative",
+                      minHeight: 228,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: "100%",
+                        maxHeight: 230,
+                        aspectRatio: `${spec.logicalWidth} / ${spec.logicalHeight}`,
+                        background: page.background.color || "#fff",
+                        borderRadius: 3,
+                        overflow: "hidden",
+                        boxShadow: "var(--shadow-paper)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {page.thumbnailDataUrl ? (
+                        <img
+                          src={page.thumbnailDataUrl}
+                          alt={page.label}
+                          style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                        />
+                      ) : (
+                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>正在渲染缩略图...</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card footer */}
+                  <div
+                    style={{
+                      padding: "10px 14px",
+                      borderTop: "1px solid var(--border-subtle)",
+                      background: "var(--bg-panel)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                    }}
+                  >
+                    <span className="mono" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                      照片位 {filledSlots}/{totalSlots}
+                    </span>
+
+                    <div style={{ display: "flex", gap: 6 }}>
+                      {pageEmptySlots.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-pill"
+                          onClick={() =>
+                            setSlotActionTarget({
+                              pageId: page.id,
+                              pageLabel: page.label,
+                              pageIndex: page.index,
+                              slotId: pageEmptySlots[0].id,
+                              slotName: pageEmptySlots[0].name,
+                            })
+                          }
+                          title="直接为空白照片位添加照片"
+                        >
+                          <ImagePlus size={13} /> 填图
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm btn-pill"
+                        onClick={() => onOpenEditor(page.id)}
+                      >
+                        <Edit3 size={13} /> 编辑
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Project PhotoPool */}
+          {zine.photoPool.length > 0 && (
+            <section
+              style={{
+                marginTop: 26,
+                padding: "16px 18px",
+                background: "var(--bg-panel)",
+                border: "1px solid var(--border-hairline)",
+                borderRadius: 16,
+                boxShadow: "0 1px 4px rgba(0,0,0,0.03)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  marginBottom: 12,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <FolderPlus size={16} color="var(--accent)" />
+                  <strong style={{ fontSize: 14 }}>
+                    当前工程照片素材池（<span className="mono">{zine.photoPool.length}</span> 张）
+                  </strong>
+                </div>
+                <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                  所有导入或拍摄的原图均持久保存在本地工程中，可在任意单页编辑器内随时调用
+                </span>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                {zine.photoPool.map((item, idx) => {
+                  const ast = assetMap.get(item.assetId);
+                  if (!ast) return null;
+                  return (
+                    <div
+                      key={`${item.assetId}_${idx}`}
+                      style={{
+                        width: 78,
+                        height: 78,
+                        borderRadius: 10,
+                        overflow: "hidden",
+                        border: "1px solid var(--border-subtle)",
+                        background: "var(--bg-stage)",
+                        position: "relative",
+                      }}
+                      title={ast.license || "本地照片"}
+                    >
+                      <img
+                        src={ast.thumbnailDataUrl}
+                        alt={`素材 ${idx + 1}`}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                      <span
+                        style={{
+                          position: "absolute",
+                          bottom: 4,
+                          right: 4,
+                          padding: "1px 5px",
+                          borderRadius: 5,
+                          background: "rgba(255, 255, 255, 0.9)",
+                          backdropFilter: "blur(6px)",
+                          fontSize: 10,
+                          fontWeight: 500,
+                          color: "var(--text-primary)",
+                          boxShadow: "0 1px 2px rgba(0,0,0,0.1)",
+                        }}
+                      >
+                        {item.source === "camera" ? "相机" : "导入"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
       </main>
 
       {/* Quick single slot source chooser */}
@@ -835,20 +867,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
           </div>
 
           {batchQueue.length > emptySlots.length && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-                padding: "9px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "rgba(245, 158, 11, 0.12)",
-                border: "1px solid rgba(245, 158, 11, 0.3)",
-                color: "#fcd34d",
-                fontSize: 12,
-                lineHeight: 1.5,
-              }}
-            >
+            <div className="alert-warning">
               <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
                 当前剩余空白照片位为 <strong>{emptySlots.length}</strong> 个，超出空位的{" "}
@@ -869,7 +888,7 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                     alignItems: "center",
                     gap: 12,
                     padding: 8,
-                    borderRadius: "var(--radius-sm)",
+                    borderRadius: 10,
                     background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
                   }}
@@ -877,11 +896,11 @@ export const ZineOverviewPage: React.FC<ZineOverviewPageProps> = ({
                   <img
                     src={item.asset.thumbnailDataUrl}
                     alt={`待填充 ${idx + 1}`}
-                    style={{ width: 48, height: 48, borderRadius: 6, objectFit: "cover" }}
+                    style={{ width: 48, height: 48, borderRadius: 8, objectFit: "cover" }}
                   />
                   <div style={{ flex: 1, fontSize: 12 }}>
                     <div style={{ fontWeight: 600 }}>第 {idx + 1} 张</div>
-                    <div style={{ color: target ? "#7cc4ff" : "#fcd34d", marginTop: 2 }}>
+                    <div style={{ color: target ? "var(--accent)" : "var(--warning-text)", marginTop: 2 }}>
                       {target
                         ? `将填入：P${target.pageIndex + 1} ${target.pageLabel} · ${target.slotName}`
                         : "超出当前空位，将保留在工程照片池中"}

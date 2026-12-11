@@ -554,11 +554,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
       {/* Top Bar */}
       <header
+        className="apple-glass"
         style={{
           height: 52,
           padding: "0 16px",
-          background: "var(--bg-panel)",
-          borderBottom: "1px solid var(--border-subtle)",
+          borderBottom: "1px solid var(--border-hairline)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -568,14 +568,15 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-ghost btn-sm"
             disabled={explicitSaving}
             onClick={() => flushBeforeNavigate(onSaveAndExit)}
           >
             <ArrowLeft size={14} /> 返回总览
           </button>
-          <span style={{ fontWeight: 600, fontSize: 14 }}>{zine.name}</span>
-          <span className="badge badge-accent">
+          <span style={{ width: 1, height: 16, background: "var(--border-hairline)" }} />
+          <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: "-0.01em" }}>{zine.name}</span>
+          <span className="badge badge-accent mono">
             P{activePage.index + 1} · {activePage.label}
           </span>
         </div>
@@ -599,7 +600,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             <Redo2 size={15} />
           </button>
 
-          <span style={{ width: 1, height: 16, background: "var(--border-subtle)", margin: "0 4px" }} />
+          <span style={{ width: 1, height: 16, background: "var(--border-hairline)", margin: "0 4px" }} />
 
           {saveState === "saved" && (
             <span className="badge badge-success">
@@ -612,26 +613,26 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm btn-pill"
             onClick={() => onOpenCameraForSlot(activePage.id, targetPhotoSlot?.id)}
             title="快速打开相机拍照"
           >
             <Camera size={14} /> 拍照
           </button>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm btn-pill"
             onClick={() => flushBeforeNavigate(() => onOpenPreview(activePage.index))}
           >
             <BookOpen size={14} /> 预览
           </button>
           <button
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary btn-sm btn-pill"
             onClick={() => flushBeforeNavigate(() => onOpenExport(activePage.id))}
           >
             <Download size={14} /> 导出本页
           </button>
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm btn-pill"
             disabled={explicitSaving}
             onClick={() => flushBeforeNavigate(onSaveAndExit)}
           >
@@ -645,9 +646,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         {/* Left Tool Rail + Panel */}
         <aside
           style={{
-            width: 296,
+            width: 300,
             background: "var(--bg-panel)",
-            borderRight: "1px solid var(--border-subtle)",
+            borderRight: "1px solid var(--border-hairline)",
             display: "flex",
             flexShrink: 0,
             minHeight: 0,
@@ -656,8 +657,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           {/* Icon rail */}
           <div
             style={{
-              width: 56,
-              borderRight: "1px solid var(--border-subtle)",
+              width: 60,
+              background: "var(--bg-app)",
+              borderRight: "1px solid var(--border-hairline)",
               padding: "10px 6px",
               display: "flex",
               flexDirection: "column",
@@ -685,14 +687,15 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     flexDirection: "column",
                     alignItems: "center",
                     gap: 4,
-                    padding: "8px 4px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid transparent",
-                    background: active ? "var(--accent-soft)" : "transparent",
-                    borderColor: active ? "rgba(39,158,255,0.35)" : "transparent",
-                    color: active ? "#7cc4ff" : "var(--text-secondary)",
+                    padding: "9px 4px",
+                    borderRadius: 10,
+                    border: active ? "1px solid rgba(0,0,0,0.06)" : "1px solid transparent",
+                    background: active ? "#ffffff" : "transparent",
+                    boxShadow: active ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+                    color: active ? "var(--accent)" : "var(--text-secondary)",
                     fontSize: 11,
-                    fontWeight: active ? 600 : 400,
+                    fontWeight: active ? 600 : 500,
+                    transition: "all 0.15s ease",
                   }}
                 >
                   <Icon size={17} />
@@ -801,21 +804,22 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                                 }
                                 onDeleteAsset(ast.id);
                               }}
-                              style={{
-                                position: "absolute",
-                                top: 3,
-                                right: 3,
-                                width: 20,
-                                height: 20,
-                                borderRadius: "50%",
-                                background: "rgba(15, 23, 42, 0.82)",
-                                border: "1px solid rgba(255,255,255,0.22)",
-                                color: "#fca5a5",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                padding: 0,
-                              }}
+                                style={{
+                                  position: "absolute",
+                                  top: 3,
+                                  right: 3,
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: "50%",
+                                  background: "rgba(255, 255, 255, 0.92)",
+                                  border: "1px solid rgba(0, 0, 0, 0.1)",
+                                  boxShadow: "0 1px 3px rgba(0, 0, 0, 0.14)",
+                                  color: "var(--danger-text)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  padding: 0,
+                                }}
                               title="删除此照片"
                             >
                               <Trash2 size={11} />
@@ -1116,10 +1120,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                         style={{
                           width: "100%",
                           height: 44,
-                          borderRadius: 4,
+                          borderRadius: 6,
                           background: preset.previewCss,
                           backgroundSize: "14px 14px",
-                          border: "1px solid rgba(255,255,255,0.1)",
+                          border: "1px solid rgba(0, 0, 0, 0.08)",
                         }}
                       />
                       <span style={{ fontSize: 11 }}>{preset.name}</span>
@@ -1200,7 +1204,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
-            background: "#090b0f",
+            background: "var(--bg-stage)",
           }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -1210,11 +1214,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         >
           {/* Floating canvas control bar */}
           <div
+            className="apple-glass"
             style={{
-              height: 40,
+              height: 44,
               padding: "0 16px",
-              borderBottom: "1px solid var(--border-subtle)",
-              background: "var(--bg-panel)",
+              borderBottom: "1px solid var(--border-hairline)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -1224,22 +1228,24 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
                 <>
+                  <div className="seg-track">
+                    <button
+                      type="button"
+                      className={`seg-btn ${photoEditMode === "frame" ? "active" : ""}`}
+                      onClick={() => setPhotoEditMode("frame")}
+                    >
+                      <Move size={12} /> 移动/缩放框体
+                    </button>
+                    <button
+                      type="button"
+                      className={`seg-btn ${photoEditMode === "crop" ? "active" : ""}`}
+                      onClick={() => setPhotoEditMode("crop")}
+                    >
+                      <Crop size={12} /> 拖拽裁切照片内容
+                    </button>
+                  </div>
                   <button
-                    className={`btn btn-sm ${photoEditMode === "frame" ? "btn-primary" : ""}`}
-                    onClick={() => setPhotoEditMode("frame")}
-                    style={{ height: 26 }}
-                  >
-                    <Move size={12} /> 移动/缩放框体
-                  </button>
-                  <button
-                    className={`btn btn-sm ${photoEditMode === "crop" ? "btn-primary" : ""}`}
-                    onClick={() => setPhotoEditMode("crop")}
-                    style={{ height: 26 }}
-                  >
-                    <Crop size={12} /> 拖拽裁切照片内容
-                  </button>
-                  <button
-                    className="btn btn-sm"
+                    className="btn btn-sm btn-pill"
                     style={{ height: 26 }}
                     onClick={() =>
                       handleUpdateLayer(selectedLayer.id, {
@@ -1252,7 +1258,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 </>
               ) : (
                 <span style={{ color: "var(--text-muted)" }}>
-                  画布逻辑尺寸 {spec.logicalWidth}×{spec.logicalHeight} · 支持拖拽导入照片、双击文字编辑
+                  画布逻辑尺寸 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span> · 支持拖拽导入照片、双击文字编辑
                 </span>
               )}
             </div>
@@ -1268,7 +1274,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               >
                 <ZoomOut size={14} />
               </button>
-              <span style={{ width: 46, textAlign: "center", color: "var(--text-secondary)" }}>
+              <span className="mono" style={{ width: 46, textAlign: "center", color: "var(--text-secondary)" }}>
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -1282,8 +1288,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 <ZoomIn size={14} />
               </button>
               <button
-                className={`btn btn-sm ${autoFit ? "btn-primary" : ""}`}
-                style={{ height: 24, padding: "0 8px", fontSize: 11, marginLeft: 4 }}
+                className={`btn btn-sm btn-pill ${autoFit ? "btn-primary" : ""}`}
+                style={{ height: 26, padding: "0 10px", fontSize: 11, marginLeft: 4 }}
                 onClick={() => {
                   setAutoFit(true);
                   recomputeFitZoom();
@@ -1326,19 +1332,19 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             />
           </div>
 
-          {/* Bottom compact page switcher */}
+          {/* Bottom compact visual filmstrip page switcher */}
           <div
+            className="apple-glass"
             style={{
-              height: 44,
-              padding: "0 12px",
-              borderTop: "1px solid var(--border-subtle)",
-              background: "var(--bg-panel)",
+              height: 62,
+              padding: "0 14px",
+              borderTop: "1px solid var(--border-hairline)",
               display: "flex",
               alignItems: "center",
               overflowX: "auto",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 6, margin: "0 auto" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 auto" }}>
               {pages.map((p) => {
                 const active = p.id === activePage.id;
                 return (
@@ -1348,10 +1354,48 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     onClick={() => {
                       if (!active) flushBeforeNavigate(() => onSwitchPage(p.id));
                     }}
-                    className={`btn btn-sm ${active ? "btn-primary" : ""}`}
-                    style={{ height: 28, fontSize: 11, flexShrink: 0 }}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 7,
+                      padding: "4px 10px 4px 5px",
+                      borderRadius: 10,
+                      border: active
+                        ? "1.5px solid var(--accent)"
+                        : "1px solid var(--border-subtle)",
+                      background: active ? "var(--accent-soft)" : "#ffffff",
+                      color: active ? "var(--accent)" : "var(--text-secondary)",
+                      fontSize: 11,
+                      fontWeight: active ? 600 : 500,
+                      flexShrink: 0,
+                      boxShadow: active ? "none" : "0 1px 2px rgba(0,0,0,0.03)",
+                      transition: "all 0.15s ease",
+                    }}
                   >
-                    P{p.index + 1} {p.label}
+                    <span
+                      style={{
+                        width: 24,
+                        height: 30,
+                        borderRadius: 3,
+                        overflow: "hidden",
+                        background: p.background.color || "#ffffff",
+                        border: "1px solid rgba(0,0,0,0.1)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {p.thumbnailDataUrl && (
+                        <img
+                          src={p.thumbnailDataUrl}
+                          alt={p.label}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                      )}
+                    </span>
+                    <span className="mono">P{p.index + 1}</span>
+                    <span>{p.label}</span>
                   </button>
                 );
               })}
@@ -1364,7 +1408,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           style={{
             width: 292,
             background: "var(--bg-panel)",
-            borderLeft: "1px solid var(--border-subtle)",
+            borderLeft: "1px solid var(--border-hairline)",
             display: "flex",
             flexDirection: "column",
             flexShrink: 0,
@@ -1378,7 +1422,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               minHeight: 0,
               overflowY: "auto",
               padding: 14,
-              borderBottom: "1px solid var(--border-subtle)",
+              borderBottom: "1px solid var(--border-hairline)",
             }}
           >
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 10 }}>
@@ -1408,7 +1452,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       onClick={handleDeleteSelected}
                       title="删除 (Delete)"
                     >
-                      <Trash2 size={14} color="#fca5a5" />
+                      <Trash2 size={14} color="var(--danger-text)" />
                     </button>
                   </div>
                 </div>
@@ -1761,13 +1805,28 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     <span
                       style={{
                         flex: 1,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
+                        color: selected ? "var(--accent)" : "var(--text-primary)",
+                        fontWeight: selected ? 600 : 400,
                       }}
                     >
-                      {lyr.type === "photoSlot" ? "📷 " : lyr.type === "sticker" ? "✨ " : lyr.type === "text" ? "𝐓 " : "◻ "}
-                      {lyr.name}
+                      {lyr.type === "photoSlot" ? (
+                        <ImageIcon size={12} style={{ flexShrink: 0 }} />
+                      ) : lyr.type === "sticker" ? (
+                        <Sparkles size={12} style={{ flexShrink: 0 }} />
+                      ) : lyr.type === "text" ? (
+                        <Type size={12} style={{ flexShrink: 0 }} />
+                      ) : (
+                        <Layers size={12} style={{ flexShrink: 0 }} />
+                      )}
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {lyr.name}
+                      </span>
                     </span>
                     <div style={{ display: "flex", gap: 2 }} onClick={(e) => e.stopPropagation()}>
                       <button
@@ -1805,7 +1864,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   marginTop: 2,
                 }}
               >
-                <span>🎨 页面背景（锁定底层）</span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Palette size={12} /> 页面背景（锁定底层）
+                </span>
                 <Lock size={11} />
               </div>
             </div>

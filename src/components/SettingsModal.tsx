@@ -68,7 +68,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 13 }}>
-              <HardDrive size={16} color="#60b8ff" />
+              <HardDrive size={16} color="var(--accent)" />
               <span>本地工程存储（IndexedDB）</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
@@ -81,19 +81,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
                 </>
               )}
             </div>
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                padding: "9px 11px",
-                borderRadius: "var(--radius-sm)",
-                background: "rgba(245, 158, 11, 0.1)",
-                border: "1px solid rgba(245, 158, 11, 0.25)",
-                color: "#fcd34d",
-                fontSize: 12,
-                lineHeight: 1.55,
-              }}
-            >
+            <div className="alert-warning">
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
                 重要提示：所有可编辑工程与原图均保存在当前浏览器的本地站点数据中。
@@ -115,7 +103,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 13 }}>
-              <ShieldCheck size={16} color="#4ade80" />
+              <ShieldCheck size={16} color="var(--success-text)" />
               <span>隐私与本地处理说明</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
@@ -137,7 +125,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 13 }}>
-              <Info size={16} color="#94a3b8" />
+              <Info size={16} color="var(--text-secondary)" />
               <span>素材授权与当前版本说明</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>

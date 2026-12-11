@@ -178,7 +178,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     <span
                       style={{
                         fontSize: 10,
-                        color: p.status === "edited" ? "#4ade80" : "var(--text-muted)",
+                        color: p.status === "edited" ? "var(--success-text)" : "var(--text-muted)",
                       }}
                     >
                       {p.status === "edited" ? "已编辑" : "空白"}
@@ -191,20 +191,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           {/* Blank page warning */}
           {blankCountInTarget > 0 && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-                padding: "9px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "rgba(245, 158, 11, 0.1)",
-                border: "1px solid rgba(245, 158, 11, 0.28)",
-                color: "#fcd34d",
-                fontSize: 12,
-                lineHeight: 1.5,
-              }}
-            >
+            <div className="alert-warning">
               <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
                 当前选中范围包含 <strong>{blankCountInTarget}</strong> 个未制作空白模板页（导出时将隐藏编辑提示并保留原始模板样式）。如需仅导出已制作页面，可切换上方范围。
@@ -268,39 +255,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           )}
 
           {doneMsg && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                gap: 8,
-                padding: "10px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "rgba(34, 197, 94, 0.12)",
-                border: "1px solid rgba(34, 197, 94, 0.3)",
-                color: "#86efac",
-                fontSize: 12,
-                lineHeight: 1.5,
-              }}
-            >
+            <div className="alert-success">
               <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
               <span>{doneMsg}</span>
             </div>
           )}
 
-          {errorMsg && (
-            <div
-              style={{
-                padding: "10px 12px",
-                borderRadius: "var(--radius-sm)",
-                background: "var(--danger-soft)",
-                border: "1px solid rgba(239, 68, 68, 0.3)",
-                color: "#fca5a5",
-                fontSize: 12,
-              }}
-            >
-              {errorMsg}
-            </div>
-          )}
+          {errorMsg && <div className="alert-danger">{errorMsg}</div>}
         </div>
 
         <div className="modal-footer">
