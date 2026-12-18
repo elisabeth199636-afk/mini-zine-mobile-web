@@ -59,14 +59,34 @@ const BackgroundCanvasNode: React.FC<{
   width: number;
   height: number;
 }> = ({ bg, width, height }) => {
+  const [textureImg, setTextureImg] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (bg.type !== "texture" || !bg.textureUrl) {
+      setTextureImg(null);
+      return;
+    }
+    getCachedStaticAssetImage(bg.textureUrl)
+      .then((img) => {
+        if (active) setTextureImg(img);
+      })
+      .catch(() => {
+        if (active) setTextureImg(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bg.type, bg.textureUrl]);
+
   const canvas = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = width;
     c.height = height;
     const ctx = c.getContext("2d")!;
-    drawBackgroundToContext(ctx, bg, width, height);
+    drawBackgroundToContext(ctx, bg, width, height, textureImg);
     return c;
-  }, [bg.type, bg.color, bg.patternId, width, height]);
+  }, [bg.type, bg.color, bg.patternId, bg.textureUrl, textureImg, width, height]);
 
   return <KonvaImage image={canvas} x={0} y={0} width={width} height={height} listening={false} />;
 };

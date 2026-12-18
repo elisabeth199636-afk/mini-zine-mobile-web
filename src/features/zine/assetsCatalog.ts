@@ -550,6 +550,63 @@ export const BACKGROUND_COLORS: string[] = [
   "#156047",
 ];
 
+export const BACKGROUND_TEXTURES: BackgroundPreset[] = [
+  {
+    id: "bg_tex_01",
+    name: "粗纹棉纸",
+    type: "texture",
+    color: "#D7BF9E",
+    textureUrl: "/assets/backgrounds/bg_tex_01.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_01_thumb.jpg",
+    previewCss: "#D7BF9E",
+  },
+  {
+    id: "bg_tex_02",
+    name: "浅米再生纸",
+    type: "texture",
+    color: "#DFCEB6",
+    textureUrl: "/assets/backgrounds/bg_tex_02.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_02_thumb.jpg",
+    previewCss: "#DFCEB6",
+  },
+  {
+    id: "bg_tex_03",
+    name: "原色牛皮纸",
+    type: "texture",
+    color: "#B99773",
+    textureUrl: "/assets/backgrounds/bg_tex_03.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_03_thumb.jpg",
+    previewCss: "#B99773",
+  },
+  {
+    id: "bg_tex_04",
+    name: "橄榄绿折痕纸",
+    type: "texture",
+    color: "#B4B56C",
+    textureUrl: "/assets/backgrounds/bg_tex_04.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_04_thumb.jpg",
+    previewCss: "#B4B56C",
+  },
+  {
+    id: "bg_tex_05",
+    name: "轻褶牛皮纸",
+    type: "texture",
+    color: "#D5BE9F",
+    textureUrl: "/assets/backgrounds/bg_tex_05.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_05_thumb.jpg",
+    previewCss: "#D5BE9F",
+  },
+  {
+    id: "bg_tex_06",
+    name: "柔光羊皮纸",
+    type: "texture",
+    color: "#D2BC9E",
+    textureUrl: "/assets/backgrounds/bg_tex_06.jpg",
+    thumbnailUrl: "/assets/backgrounds/bg_tex_06_thumb.jpg",
+    previewCss: "#D2BC9E",
+  },
+];
+
 export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   {
     id: "solid_mg_blue",

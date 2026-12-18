@@ -22,11 +22,14 @@ export interface PhotoTransform {
 }
 
 export interface BackgroundConfig {
-  type: "solid" | "pattern" | "paper";
+  type: "solid" | "pattern" | "paper" | "texture";
   color: string;
   patternId?: string;
+  /** Whole-page texture image URL (rendered with Cover fit, no tiling/stretching) */
+  textureUrl?: string;
   defaultColor: string;
   defaultPatternId?: string;
+  defaultTextureUrl?: string;
   /** True when user explicitly changed the page background */
   customizedByUser?: boolean;
 }
@@ -175,9 +178,11 @@ export interface FilterMeta {
 export interface BackgroundPreset {
   id: string;
   name: string;
-  type: "solid" | "pattern" | "paper";
+  type: "solid" | "pattern" | "paper" | "texture";
   color: string;
   patternId?: string;
+  textureUrl?: string;
+  thumbnailUrl?: string;
   previewCss: string;
 }
 

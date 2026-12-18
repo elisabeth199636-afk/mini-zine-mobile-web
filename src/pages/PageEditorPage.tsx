@@ -32,6 +32,7 @@ import {
 import { ASPECT_SPECS } from "../types/zine";
 import type {
   AssetRecord,
+  BackgroundConfig,
   PageTemplate,
   PhotoSlotLayer,
   PhotoTransform,
@@ -45,6 +46,7 @@ import type {
 import {
   BACKGROUND_COLORS,
   BACKGROUND_PRESETS,
+  BACKGROUND_TEXTURES,
   FILTERS_CATALOG,
   FONT_OPTIONS,
   MASTERGO_BG_SWATCHES,
@@ -80,7 +82,7 @@ interface PageEditorPageProps {
   onDeletePage: (pageId: string) => Promise<void>;
   onReorderPages: (fromIndex: number, toIndex: number) => Promise<void>;
   onPageUpdated: (page: ZinePage, zineUpdatedAt?: number) => void;
-  onApplyBackgroundToAllPages?: (color: string) => Promise<void>;
+  onApplyBackgroundToAllPages?: (bg: BackgroundConfig) => Promise<void>;
   onDeleteAsset?: (assetId: string) => Promise<void>;
   onImportFiles: (files: File[]) => Promise<AssetRecord[]>;
   onOpenCameraForSlot: (pageId: string, slotId?: string) => void;
@@ -1223,6 +1225,91 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             {toolTab === "background" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
+                  纸张底纹材质（{BACKGROUND_TEXTURES.length} 款 · 整页等比覆盖）
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
+                  {BACKGROUND_TEXTURES.map((tex) => {
+                    const active =
+                      activePage.background.type === "texture" &&
+                      activePage.background.textureUrl === tex.textureUrl;
+                    return (
+                      <button
+                        key={tex.id}
+                        type="button"
+                        onClick={() =>
+                          applyPageChange((cur) => ({
+                            ...cur,
+                            background: {
+                              ...cur.background,
+                              type: "texture",
+                              color: tex.color,
+                              patternId: undefined,
+                              textureUrl: tex.textureUrl,
+                              customizedByUser: true,
+                            },
+                          }))
+                        }
+                        style={{
+                          padding: 6,
+                          borderRadius: "var(--radius-sm)",
+                          background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
+                          border: active
+                            ? "1.5px solid var(--accent)"
+                            : "1px solid var(--border-subtle)",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 5,
+                          alignItems: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: "100%",
+                            height: 52,
+                            borderRadius: 6,
+                            overflow: "hidden",
+                            background: tex.color,
+                            border: "1px solid rgba(0, 0, 0, 0.08)",
+                          }}
+                        >
+                          {tex.thumbnailUrl && (
+                            <img
+                              src={resolvePublicAssetUrl(tex.thumbnailUrl)}
+                              alt={tex.name}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                display: "block",
+                              }}
+                            />
+                          )}
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: active ? 600 : 500,
+                            color: active ? "var(--accent)" : "var(--text-primary)",
+                          }}
+                        >
+                          {tex.name}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {onApplyBackgroundToAllPages && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => onApplyBackgroundToAllPages(activePage.background)}
+                  >
+                    将当前背景应用到整本 {pages.length} 页
+                  </button>
+                )}
+
+                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 2 }}>
                   排版背景色（MasterGo 5色）
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1242,6 +1329,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                               type: "solid",
                               color: sw.color,
                               patternId: undefined,
+                              textureUrl: undefined,
                               customizedByUser: true,
                             },
                           }))
@@ -1270,16 +1358,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   })}
                 </div>
 
-                {onApplyBackgroundToAllPages && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onApplyBackgroundToAllPages(activePage.background.color)}
-                  >
-                    将当前底色应用到整本 {pages.length} 页
-                  </button>
-                )}
-
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 2 }}>
                   更多纯色背景
                 </div>
@@ -1296,6 +1374,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             type: "solid",
                             color: hex,
                             patternId: undefined,
+                            textureUrl: undefined,
                             customizedByUser: true,
                           },
                         }))
@@ -1328,6 +1407,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                           type: "solid",
                           color: e.target.value,
                           patternId: undefined,
+                          textureUrl: undefined,
                           customizedByUser: true,
                         },
                       }))
@@ -1337,7 +1417,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 </label>
 
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 4 }}>
-                  纸张与网点装饰底纹
+                  网点与方格底纹
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
                   {BACKGROUND_PRESETS.map((preset) => (
@@ -1352,6 +1432,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             type: preset.type,
                             color: preset.color,
                             patternId: preset.patternId,
+                            textureUrl: undefined,
                             customizedByUser: true,
                           },
                         }))
@@ -1390,9 +1471,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       ...cur,
                       background: {
                         ...cur.background,
-                        type: cur.background.defaultPatternId ? "paper" : "solid",
+                        type: cur.background.defaultTextureUrl
+                          ? "texture"
+                          : cur.background.defaultPatternId
+                            ? "paper"
+                            : "solid",
                         color: cur.background.defaultColor,
                         patternId: cur.background.defaultPatternId,
+                        textureUrl: cur.background.defaultTextureUrl,
                         customizedByUser: false,
                       },
                     }))

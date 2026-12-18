@@ -12,7 +12,7 @@ import {
   saveZineMeta,
 } from "./storage/db";
 import { ASPECT_SPECS } from "./types/zine";
-import type { AspectRatio, AssetRecord, PhotoSlotLayer, Zine, ZinePage } from "./types/zine";
+import type { AspectRatio, AssetRecord, BackgroundConfig, PhotoSlotLayer, Zine, ZinePage } from "./types/zine";
 import {
   createBlankPage,
   createFreeformZine,
@@ -367,7 +367,7 @@ export const App: React.FC = () => {
   );
 
   const handleApplyBackgroundToAllPages = useCallback(
-    async (color: string) => {
+    async (bg: BackgroundConfig) => {
       if (!activeZine) return;
       const currentPages = zinePagesMap[activeZine.id] ?? [];
       if (currentPages.length === 0) return;
@@ -378,9 +378,10 @@ export const App: React.FC = () => {
           ...p,
           background: {
             ...p.background,
-            type: "solid",
-            color,
-            patternId: undefined,
+            type: bg.type,
+            color: bg.color,
+            patternId: bg.patternId,
+            textureUrl: bg.textureUrl,
             customizedByUser: true,
           },
           updatedAt: now,
@@ -403,7 +404,7 @@ export const App: React.FC = () => {
           .map((z) => (z.id === updatedZine.id ? updatedZine : z))
           .sort((a, b) => b.updatedAt - a.updatedAt)
       );
-      notify("success", `已将底色 ${color} 应用至整本 ${updatedPages.length} 页`);
+      notify("success", `已将当前背景应用至整本 ${updatedPages.length} 页`);
     },
     [activeZine, zinePagesMap, notify]
   );

@@ -24,11 +24,29 @@ export function drawBackgroundToContext(
   ctx: CanvasRenderingContext2D,
   bg: BackgroundConfig,
   width: number,
-  height: number
+  height: number,
+  textureImage?: HTMLImageElement | null
 ) {
   ctx.save();
   ctx.fillStyle = bg.color || "#FFFFFF";
   ctx.fillRect(0, 0, width, height);
+
+  if (bg.type === "texture" && textureImage && textureImage.naturalWidth > 0 && textureImage.naturalHeight > 0) {
+    // Whole-page Cover fit: proportional scaling & center crop, no tiling, no stretching
+    const scale = computeCoverFitScale(
+      textureImage.naturalWidth,
+      textureImage.naturalHeight,
+      width,
+      height
+    );
+    const drawW = textureImage.naturalWidth * scale;
+    const drawH = textureImage.naturalHeight * scale;
+    const dx = (width - drawW) / 2;
+    const dy = (height - drawH) / 2;
+    ctx.drawImage(textureImage, dx, dy, drawW, drawH);
+    ctx.restore();
+    return;
+  }
 
   if (bg.type === "paper" || bg.patternId === "paper") {
     // Subtle organic paper speckles (deterministic pseudo-random grid)
@@ -298,7 +316,21 @@ export async function renderPageToCanvas(
   const ctx = canvas.getContext("2d")!;
   ctx.scale(options.pixelRatio, options.pixelRatio);
 
-  drawBackgroundToContext(ctx, page.background, spec.logicalWidth, spec.logicalHeight);
+  let bgTextureImage: HTMLImageElement | null = null;
+  if (page.background.type === "texture" && page.background.textureUrl) {
+    try {
+      bgTextureImage = await getCachedStaticAssetImage(page.background.textureUrl);
+    } catch {
+      bgTextureImage = null;
+    }
+  }
+  drawBackgroundToContext(
+    ctx,
+    page.background,
+    spec.logicalWidth,
+    spec.logicalHeight,
+    bgTextureImage
+  );
 
   const sortedLayers: ZineLayer[] = [...page.layers].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of sortedLayers) {
