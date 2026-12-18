@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { LayoutTemplate, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, LayoutTemplate, Sparkles } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type { AspectRatio, PageTemplate, ZinePage } from "../types/zine";
 import { loadPageTemplatesForAspect } from "../features/zine/templates";
@@ -23,6 +23,7 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
   const [templates, setTemplates] = useState<PageTemplate[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
 
   const spec = ASPECT_SPECS[aspectRatio];
 
@@ -35,7 +36,6 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
         setTemplates(list);
         setLoading(false);
 
-        // Populate already-cached thumbnails first
         const initial: Record<string, string> = {};
         for (const tpl of list) {
           const cached = templateThumbCache.get(tpl.templateId);
@@ -45,7 +45,6 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
           setThumbs((prev) => ({ ...prev, ...initial }));
         }
 
-        // Lazily render real thumbnails for non-blank templates
         for (const tpl of list) {
           if (!alive) break;
           if (tpl.isBlank || templateThumbCache.has(tpl.templateId)) continue;
@@ -83,165 +82,223 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
   }, [aspectRatio]);
 
   const activeId = currentTemplateId || "blank";
-  const thumbH = 44;
-  const thumbW = Math.round((spec.logicalWidth / spec.logicalHeight) * thumbH);
+  const activeTemplate = templates.find((t) => t.templateId === activeId);
 
   return (
-    <div
+    <section
       className="apple-glass"
       style={{
-        height: 82,
-        padding: "0 14px",
         borderTop: "1px solid var(--border-hairline)",
         display: "flex",
-        alignItems: "center",
-        gap: 12,
+        flexDirection: "column",
         flexShrink: 0,
         minWidth: 0,
+        background: "rgba(255, 255, 255, 0.88)",
       }}
     >
-      {/* Section label */}
+      {/* Compact Apple Studio header bar */}
       <div
         style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: 2,
-          flexShrink: 0,
-          paddingRight: 10,
-          borderRight: "1px solid var(--border-hairline)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 5,
-            fontSize: 12,
-            fontWeight: 600,
-            color: "var(--text-primary)",
-          }}
-        >
-          <LayoutTemplate size={13} color="var(--accent)" />
-          <span>Templates</span>
-        </div>
-        <span style={{ fontSize: 10, color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-          单页模板 · {spec.ratio}
-        </span>
-      </div>
-
-      {/* Horizontal scrollable templates strip */}
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
+          height: 36,
+          padding: "0 14px",
           display: "flex",
           alignItems: "center",
-          gap: 8,
-          overflowX: "auto",
-          padding: "6px 2px",
+          justifyContent: "space-between",
+          gap: 10,
+          borderBottom: collapsed ? "none" : "1px solid var(--border-subtle)",
+          flexShrink: 0,
         }}
       >
-        {loading ? (
-          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            正在加载 {spec.ratio} 模板库...
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              fontSize: 12,
+              fontWeight: 600,
+              color: "var(--text-primary)",
+            }}
+          >
+            <LayoutTemplate size={13} color="var(--accent)" />
+            <span>Templates</span>
           </span>
-        ) : (
-          templates.map((tpl) => {
-            const isActive = activeId === tpl.templateId;
-            const thumbUrl = thumbs[tpl.templateId];
-            return (
-              <button
-                key={tpl.templateId}
-                type="button"
-                onClick={() => onSelectTemplate(tpl)}
-                title={
-                  tpl.isBlank
-                    ? "空白页（保留用户已添加的照片、贴纸与文字）"
-                    : `${tpl.templateName}（${tpl.photoSlotCount} 个照片位）`
-                }
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "5px 10px 5px 6px",
-                  borderRadius: 10,
-                  border: isActive
-                    ? "1.5px solid var(--accent)"
-                    : "1px solid var(--border-subtle)",
-                  background: isActive ? "var(--accent-soft)" : "#ffffff",
-                  color: isActive ? "var(--accent)" : "var(--text-primary)",
-                  flexShrink: 0,
-                  boxShadow: isActive ? "none" : "0 1px 2px rgba(0,0,0,0.03)",
-                  transition: "all 0.14s ease",
-                  textAlign: "left",
-                }}
-              >
-                <span
-                  style={{
-                    width: thumbW,
-                    height: thumbH,
-                    borderRadius: 4,
-                    overflow: "hidden",
-                    background: tpl.isBlank ? "#FFFFFF" : tpl.background.color || "#F5F5F7",
-                    border: tpl.isBlank
-                      ? "1px dashed var(--border-strong)"
-                      : "1px solid rgba(0,0,0,0.1)",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {tpl.isBlank ? (
-                    <Sparkles size={14} color="var(--text-muted)" />
-                  ) : thumbUrl ? (
-                    <img
-                      src={thumbUrl}
-                      alt={tpl.templateName}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                        display: "block",
-                      }}
-                    />
-                  ) : (
-                    <span style={{ fontSize: 9, color: "rgba(0,0,0,0.45)" }}>
-                      {tpl.photoSlotCount}图
-                    </span>
-                  )}
-                </span>
+          <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            单页模板 · {spec.ratio} · 共 {templates.length || 9} 款
+          </span>
+          {activeTemplate && (
+            <span className="badge badge-accent" style={{ height: 20, fontSize: 11 }}>
+              当前：{activeTemplate.templateName}
+            </span>
+          )}
+        </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: isActive ? 600 : 500,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {tpl.templateName}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      color: isActive ? "var(--accent)" : "var(--text-muted)",
-                      opacity: isActive ? 0.85 : 1,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {tpl.isBlank
-                      ? isActive && isFreeformEdited
-                        ? "自由创作"
-                        : "自由空白"
-                      : `${tpl.photoSlotCount} 照片位`}
-                  </span>
-                </div>
-              </button>
-            );
-          })
-        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ height: 24, padding: "0 8px", fontSize: 11, color: "var(--text-secondary)" }}
+          onClick={() => setCollapsed((v) => !v)}
+        >
+          {collapsed ? (
+            <>
+              展开模板 <ChevronUp size={13} />
+            </>
+          ) : (
+            <>
+              收起 <ChevronDown size={13} />
+            </>
+          )}
+        </button>
       </div>
-    </div>
+
+      {/* Vertically scrollable multi-column gallery grid (no horizontal scroll!) */}
+      {!collapsed && (
+        <div
+          style={{
+            maxHeight: 204,
+            overflowY: "auto",
+            overflowX: "hidden",
+            padding: "10px 14px 12px",
+          }}
+        >
+          {loading ? (
+            <div style={{ padding: "18px 0", textAlign: "center", fontSize: 12, color: "var(--text-muted)" }}>
+              正在加载 {spec.ratio} 单页模板库...
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))",
+                gap: 10,
+              }}
+            >
+              {templates.map((tpl) => {
+                const isActive = activeId === tpl.templateId;
+                const thumbUrl = thumbs[tpl.templateId];
+                return (
+                  <button
+                    key={tpl.templateId}
+                    type="button"
+                    onClick={() => onSelectTemplate(tpl)}
+                    title={
+                      tpl.isBlank
+                        ? "空白页（保留用户已添加的照片、贴纸与文字）"
+                        : `${tpl.templateName}（${tpl.photoSlotCount} 个照片位）`
+                    }
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "stretch",
+                      gap: 6,
+                      padding: 6,
+                      borderRadius: 10,
+                      border: isActive
+                        ? "1.5px solid var(--accent)"
+                        : "1px solid var(--border-subtle)",
+                      background: isActive ? "var(--accent-soft)" : "#ffffff",
+                      color: isActive ? "var(--accent)" : "var(--text-primary)",
+                      boxShadow: isActive
+                        ? "0 0 0 2px rgba(0, 113, 227, 0.12)"
+                        : "0 1px 3px rgba(0, 0, 0, 0.03)",
+                      transition: "all 0.16s cubic-bezier(0.22, 1, 0.36, 1)",
+                      textAlign: "left",
+                    }}
+                  >
+                    {/* Aspect-accurate centered thumbnail stage */}
+                    <div
+                      style={{
+                        height: 60,
+                        borderRadius: 6,
+                        background: "var(--bg-stage)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: 4,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <span
+                        style={{
+                          height: "100%",
+                          maxWidth: "100%",
+                          aspectRatio: `${spec.logicalWidth} / ${spec.logicalHeight}`,
+                          borderRadius: 3,
+                          overflow: "hidden",
+                          background: tpl.isBlank ? "#FFFFFF" : tpl.background.color || "#FFFFFF",
+                          border: tpl.isBlank
+                            ? "1px dashed var(--border-strong)"
+                            : "1px solid rgba(0, 0, 0, 0.08)",
+                          boxShadow: "0 1px 4px rgba(0, 0, 0, 0.08)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {tpl.isBlank ? (
+                          <Sparkles size={14} color="var(--text-muted)" />
+                        ) : thumbUrl ? (
+                          <img
+                            src={thumbUrl}
+                            alt={tpl.templateName}
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              objectFit: "cover",
+                              display: "block",
+                            }}
+                          />
+                        ) : (
+                          <span style={{ fontSize: 9, color: "rgba(0,0,0,0.45)" }}>
+                            {tpl.photoSlotCount}图
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    {/* Caption */}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 4,
+                        padding: "0 2px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: isActive ? 600 : 500,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {tpl.templateName}
+                      </span>
+                      <span
+                        className="mono"
+                        style={{
+                          fontSize: 10,
+                          color: isActive ? "var(--accent)" : "var(--text-muted)",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {tpl.isBlank
+                          ? isActive && isFreeformEdited
+                            ? "自由"
+                            : "空白"
+                          : `${tpl.photoSlotCount}图`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 };

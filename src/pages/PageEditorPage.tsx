@@ -185,7 +185,16 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     recomputeFitZoom();
     const onResize = () => recomputeFitZoom();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const host = canvasHostRef.current;
+    let observer: ResizeObserver | null = null;
+    if (host && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => recomputeFitZoom());
+      observer.observe(host);
+    }
+    return () => {
+      window.removeEventListener("resize", onResize);
+      observer?.disconnect();
+    };
   }, [autoFit, recomputeFitZoom]);
 
   const persistPageDraft = useCallback(
@@ -1310,16 +1319,20 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 )}
 
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 2 }}>
-                  排版背景色（MasterGo 5色）
+                  纯色背景
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {MASTERGO_BG_SWATCHES.map((sw) => {
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
+                  {BACKGROUND_COLORS.map((hex) => {
                     const active =
                       activePage.background.type === "solid" &&
-                      activePage.background.color.toUpperCase() === sw.color.toUpperCase();
+                      activePage.background.color.toUpperCase() === hex.toUpperCase();
+                    const mgMatch = MASTERGO_BG_SWATCHES.find(
+                      (s) => s.color.toUpperCase() === hex.toUpperCase()
+                    );
+                    const isDark = hex.toUpperCase() === "#14161A" || hex.toUpperCase() === "#156047";
                     return (
                       <button
-                        key={sw.id}
+                        key={hex}
                         type="button"
                         onClick={() =>
                           applyPageChange((cur) => ({
@@ -1327,7 +1340,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             background: {
                               ...cur.background,
                               type: "solid",
-                              color: sw.color,
+                              color: hex,
                               patternId: undefined,
                               textureUrl: undefined,
                               customizedByUser: true,
@@ -1335,132 +1348,123 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                           }))
                         }
                         style={{
-                          width: "100%",
-                          padding: "8px 10px",
-                          borderRadius: "var(--radius-sm)",
-                          background: sw.color,
+                          height: 32,
+                          borderRadius: 8,
+                          background: hex,
                           border: active
                             ? "2px solid #ffffff"
-                            : "1px solid rgba(0,0,0,0.18)",
+                            : "1px solid rgba(0, 0, 0, 0.14)",
                           boxShadow: active ? "0 0 0 2px var(--accent)" : "none",
-                          color: "#111827",
-                          display: "flex",
+                          display: "inline-flex",
                           alignItems: "center",
-                          justifyContent: "space-between",
+                          justifyContent: "center",
+                          color: isDark ? "#ffffff" : "#1d1d1f",
+                          transition: "transform 0.12s ease",
                         }}
+                        title={mgMatch ? `${mgMatch.label} (${hex})` : hex}
                       >
-                        <span style={{ fontSize: 12, fontWeight: 700 }}>{sw.label}</span>
-                        <span style={{ fontSize: 11, fontFamily: "monospace", opacity: 0.85 }}>
-                          {sw.color}
-                        </span>
+                        {active && <Check size={13} strokeWidth={2.5} />}
                       </button>
                     );
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 2 }}>
-                  更多纯色背景
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-                  {BACKGROUND_COLORS.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      onClick={() =>
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    fontSize: 12,
+                    color: "var(--text-secondary)",
+                    padding: "4px 2px",
+                  }}
+                >
+                  <span>自定义颜色</span>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                      {(activePage.background.color || "#FFFFFF").toUpperCase()}
+                    </span>
+                    <input
+                      type="color"
+                      value={activePage.background.color || "#FFFFFF"}
+                      onChange={(e) =>
                         applyPageChange((cur) => ({
                           ...cur,
                           background: {
                             ...cur.background,
                             type: "solid",
-                            color: hex,
+                            color: e.target.value,
                             patternId: undefined,
                             textureUrl: undefined,
                             customizedByUser: true,
                           },
                         }))
                       }
-                      style={{
-                        height: 30,
-                        borderRadius: 6,
-                        background: hex,
-                        border:
-                          activePage.background.color === hex &&
-                          activePage.background.type === "solid"
-                            ? "2px solid var(--accent)"
-                            : "1px solid var(--border-strong)",
-                      }}
-                      title={hex}
+                      style={{ width: 32, height: 24, border: "none", background: "none", cursor: "pointer" }}
                     />
-                  ))}
-                </div>
-
-                <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 12 }}>
-                  <span>自定义颜色</span>
-                  <input
-                    type="color"
-                    value={activePage.background.color || "#FFFFFF"}
-                    onChange={(e) =>
-                      applyPageChange((cur) => ({
-                        ...cur,
-                        background: {
-                          ...cur.background,
-                          type: "solid",
-                          color: e.target.value,
-                          patternId: undefined,
-                          textureUrl: undefined,
-                          customizedByUser: true,
-                        },
-                      }))
-                    }
-                    style={{ width: 42, height: 26, border: "none", background: "none" }}
-                  />
+                  </div>
                 </label>
 
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 4 }}>
                   网点与方格底纹
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                  {BACKGROUND_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() =>
-                        applyPageChange((cur) => ({
-                          ...cur,
-                          background: {
-                            ...cur.background,
-                            type: preset.type,
-                            color: preset.color,
-                            patternId: preset.patternId,
-                            textureUrl: undefined,
-                            customizedByUser: true,
-                          },
-                        }))
-                      }
-                      style={{
-                        padding: 6,
-                        borderRadius: "var(--radius-sm)",
-                        background: "var(--bg-elevated)",
-                        border: "1px solid var(--border-subtle)",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 5,
-                        alignItems: "center",
-                      }}
-                    >
-                      <div
+                  {BACKGROUND_PRESETS.filter((p) => p.type !== "solid").map((preset) => {
+                    const active =
+                      activePage.background.type === preset.type &&
+                      activePage.background.patternId === preset.patternId;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          applyPageChange((cur) => ({
+                            ...cur,
+                            background: {
+                              ...cur.background,
+                              type: preset.type,
+                              color: preset.color,
+                              patternId: preset.patternId,
+                              textureUrl: undefined,
+                              customizedByUser: true,
+                            },
+                          }))
+                        }
                         style={{
-                          width: "100%",
-                          height: 44,
-                          borderRadius: 6,
-                          background: preset.previewCss,
-                          backgroundSize: "14px 14px",
-                          border: "1px solid rgba(0, 0, 0, 0.08)",
+                          padding: 6,
+                          borderRadius: "var(--radius-sm)",
+                          background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
+                          border: active
+                            ? "1.5px solid var(--accent)"
+                            : "1px solid var(--border-subtle)",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 5,
+                          alignItems: "center",
                         }}
-                      />
-                      <span style={{ fontSize: 11 }}>{preset.name}</span>
-                    </button>
-                  ))}
+                      >
+                        <div
+                          style={{
+                            width: "100%",
+                            height: 44,
+                            borderRadius: 6,
+                            background: preset.previewCss,
+                            backgroundSize: "14px 14px",
+                            border: "1px solid rgba(0, 0, 0, 0.08)",
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: active ? 600 : 400,
+                            color: active ? "var(--accent)" : "var(--text-primary)",
+                          }}
+                        >
+                          {preset.name}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <button
