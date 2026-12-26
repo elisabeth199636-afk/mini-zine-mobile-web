@@ -2,9 +2,24 @@
 
 All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-26
 
-> 编辑交互与创作体验优化（开发进行中，待全量验收完成后更新正式发布日期与验证结果）。
+### Added
+- **Direct Corner-Outside Rotation (`ZineCanvas.tsx`)**: Added zoom-invariant outer rotation hit zones around all 4 corners of editable objects (custom curved rotate cursor, window-level pointer tracking, `Shift` 15° angle snapping, live angle HUD pill, single Undo/Redo commit per rotation). Removed the distant top rotation stem while preserving right-inspector numeric/slider/quick-angle controls, fixed Photo Frames, and Fine Crop Mode.
+- **Floating Quick Object Toolbar (`ZineCanvas.tsx`)**: Added a viewport-clamped Apple Glass floating toolbar near selected objects featuring **Delete** (P0) and **Duplicate, Horizontal Flip (`flipX`), Layer Up/Down, Lock/Unlock** (P1). Auto-flips/clamps to avoid clipping or covering corner handles, hides during drag/scale/rotate, and never appears in exported images.
+- **Horizontal Flip Export Consistency (`pageRenderer.ts`, `ZineCanvas.tsx`)**: Added optional `StickerLayer.flipX` rendered identically across Konva canvas editing (via zero-flip-quirk Group wrapper), page thumbnails, preview, and 2× high-res PNG/JPG/ZIP export.
+- **Normal Sticker Draft / Trial Mechanism (`PageEditorPage.tsx`, `StickerLibraryPanel.tsx`)**: Clicking any normal sticker now opens an ephemeral draft preview; clicking another normal sticker replaces the draft in place (preserving center & visual area while keeping exact natural aspect ratio) without polluting layers, Undo history, IndexedDB, or exports. Drafts support drag, scale, rotate, flip, explicit **确认添加** (`Enter`) / **取消** (`Esc`/`Delete`), direct **drag-from-library-to-canvas** formal placement, race-condition-safe image loading, and an unconfirmed-draft guard modal before page/template switch, exit, preview, or export.
+- **Full-Screen Sticker Preview & Replace (`PageEditorPage.tsx`, `StickerLibraryPanel.tsx`)**: Clicking a full-screen sticker previews live and replaces only the user's replaceable primary full-screen overlay (`fullscreenRole: "primary"`) in place while preserving z-order; added **无** option to remove the primary overlay and explicit **新增叠加** (`fullscreenRole: "extra"`) support. Template-instantiated overlays (`origin: "template"` / V0.1.0 legacy) and historical multi-overlay pages are strictly preserved without merging or deletion.
+- **Unified 6-Tab Left Creation Panel & Templates Migration (`PageEditorPage.tsx`, `TemplatesBar.tsx`)**: Consolidated editor creation tools into 6 clear icon + Chinese-label primary tabs in order (**模板、照片、贴纸、文字、背景、滤镜**); migrated the single-page Templates gallery from below the canvas into the left「模板」tab, expanding vertical center canvas space (e.g., 4:3 auto-fit zoom increased from `27%` to `53%` at `1440×900`) while keeping manual zoom stable across tab switches.
+- **Lightweight Contextual Creation Guidance**: Added non-blocking 4-state creation cues (blank new pages default to 模板; first photo-slot template application smoothly guides to 照片; filled photos show ignorable 「添加贴纸 / 装饰页面」 shortcuts without interrupting photo replacement or cropping).
+
+### Fixed
+- **Locked Layer & Text Input Keyboard Delete Safety**: Prevented `Delete` / `Backspace` from deleting locked layers or template objects and ensured text inputs/textareas never trigger layer deletion.
+- **Synchronous `pageRef` Updates**: Synchronized `pageRef.current` immediately inside `applyPageChange`, `handleUndo`, and `handleRedo` so confirming a sticker draft right before navigating/exporting flushes the confirmed layer without race conditions.
+
+### Verified
+- `npm run build` (`tsc -b && vite build`) and `GITHUB_PAGES=true npm run build`: **0 errors**.
+- Chrome E2E verification: 10 consecutive normal sticker clicks → 1 draft / 0 formal layers; drag-to-canvas small button placement + Shift 15° corner rotation + 1-step Undo; floating toolbar flip/lock/locked-Delete protection; text input Backspace safety; full-screen preview/replace/stack/「无」; V0.1.0 legacy IndexedDB zine compatibility with template & 2 historical user full-screen layers intact; 2× PNG export (`2400×1800 px`) & reload persistence; **0 console errors/warnings**.
 
 ---
 
