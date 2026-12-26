@@ -152,7 +152,7 @@ export const App: React.FC = () => {
     setActivePageId(pages[0].id);
     setShowCreateModal(false);
     setView("editor");
-    notify("success", `已创建「${zine.name}」，可自由创作或选择下方单页模板`);
+    notify("success", `已创建「${zine.name}」，可自由创作或选择左侧单页模板`);
   };
 
   const handleAddPage = useCallback(async () => {

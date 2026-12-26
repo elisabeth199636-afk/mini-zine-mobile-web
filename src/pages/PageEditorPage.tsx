@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   Camera,
+  LayoutTemplate,
   Upload,
   Sparkles,
   Sticker,
@@ -74,7 +76,7 @@ import { TemplatesBar } from "../components/TemplatesBar";
 import { PagesBar } from "../components/PagesBar";
 import { StickerLibraryPanel } from "../components/StickerLibraryPanel";
 
-type LeftToolTab = "photo" | "filter" | "sticker" | "background" | "text";
+type LeftToolTab = "template" | "photo" | "sticker" | "text" | "background" | "filter";
 
 function computeInitialNormalStickerSize(meta: StickerMeta, spec: AspectDimensions) {
   const baseTargetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
@@ -205,7 +207,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
 
-  const [toolTab, setToolTab] = useState<LeftToolTab>("photo");
+  const [toolTab, setToolTab] = useState<LeftToolTab>(() => {
+    const isBlank =
+      (!activePage.templateId || activePage.templateId === "blank") &&
+      activePage.layers.length === 0 &&
+      !activePage.background.customizedByUser;
+    return isBlank ? "template" : "photo";
+  });
   const [stickerCat, setStickerCat] = useState<StickerCategory>("normal");
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [photoEditMode, setPhotoEditMode] = useState<"content" | "frame">("content");
@@ -268,14 +276,23 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     normalDraftRef.current = null;
     fullscreenDraftRef.current = null;
     dirtyRef.current = false;
+    // State 1 guidance: opening a fresh blank page defaults smoothly to Templates panel
+    const cur = pageRef.current;
+    const isBlankUnedited =
+      (!cur.templateId || cur.templateId === "blank") &&
+      cur.layers.length === 0 &&
+      !cur.background.customizedByUser;
+    if (isBlankUnedited) {
+      setToolTab("template");
+    }
   }, [activePageId]);
 
-  // Fit canvas to viewport automatically
+  // Fit canvas to viewport automatically (only when autoFit is enabled; never resets manual zoom on tab switches)
   const recomputeFitZoom = useCallback(() => {
     const el = canvasHostRef.current;
     if (!el) return;
-    const padW = 120;
-    const padH = 120;
+    const padW = 96;
+    const padH = 96;
     const availW = Math.max(240, el.clientWidth - padW);
     const availH = Math.max(240, el.clientHeight - padH);
     const fit = Math.min(availW / spec.logicalWidth, availH / spec.logicalHeight, 1.0);
@@ -977,6 +994,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const commitTemplateSwitch = useCallback(
     (tpl: PageTemplate) => {
       const current = pageRef.current;
+      const wasBlankUnedited =
+        (!current.templateId || current.templateId === "blank") &&
+        current.layers.length === 0 &&
+        !current.background.customizedByUser;
       const { nextPage, overflowAssetIds } = applyTemplateToPage(current, tpl);
       const nextPast = [...pastRef.current.slice(-39), structuredClone(current)];
       pastRef.current = nextPast;
@@ -990,6 +1011,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       onPageUpdated(nextPage);
       pageRef.current = nextPage;
       scheduleAutosave(nextPage);
+
+      // State 2 guidance: first time applying a photo-slot template onto a blank page smoothly guides to Photo panel
+      if (wasBlankUnedited && !tpl.isBlank && tpl.photoSlotCount > 0) {
+        setToolTab("photo");
+      }
 
       if (overflowAssetIds.length > 0) {
         notify(
@@ -1215,6 +1241,27 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     return assets.filter((a) => ids.has(a.id) || a.zineId === zine.id);
   }, [assets, zine.photoPool, zine.id]);
 
+  // Lightweight contextual creation guidance state (never forces workflow)
+  const pageGuidance = useMemo(() => {
+    const photoSlots = activePage.layers.filter(
+      (l): l is PhotoSlotLayer => l.type === "photoSlot"
+    );
+    const filledPhotoCount = photoSlots.filter((s) => Boolean(s.assetId)).length;
+    const emptyPhotoSlotCount = photoSlots.length - filledPhotoCount;
+    const hasStickers = activePage.layers.some((l) => l.type === "sticker");
+    const isBlankUnedited =
+      (!activePage.templateId || activePage.templateId === "blank") &&
+      activePage.layers.length === 0 &&
+      !activePage.background.customizedByUser;
+    return {
+      isBlankUnedited,
+      photoSlotCount: photoSlots.length,
+      filledPhotoCount,
+      emptyPhotoSlotCount,
+      hasStickers,
+    };
+  }, [activePage]);
+
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}>
       <input
@@ -1344,10 +1391,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
       {/* Main 3-Column Editor */}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {/* Left Tool Rail + Panel */}
+        {/* Left Unified Creation Rail + Material Drawer */}
         <aside
           style={{
-            width: 300,
+            width: 312,
             background: "var(--bg-panel)",
             borderRight: "1px solid var(--border-hairline)",
             display: "flex",
@@ -1355,25 +1402,28 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             minHeight: 0,
           }}
         >
-          {/* Icon rail */}
+          {/* 6 primary navigation entries with clear icons + Chinese labels */}
           <div
             style={{
-              width: 60,
+              width: 64,
               background: "var(--bg-app)",
               borderRight: "1px solid var(--border-hairline)",
               padding: "10px 6px",
               display: "flex",
               flexDirection: "column",
               gap: 6,
+              overflowY: "auto",
+              flexShrink: 0,
             }}
           >
             {(
               [
+                { id: "template", label: "模板", icon: LayoutTemplate },
                 { id: "photo", label: "照片", icon: ImageIcon },
-                { id: "filter", label: "滤镜", icon: Sparkles },
                 { id: "sticker", label: "贴纸", icon: Sticker },
-                { id: "background", label: "背景", icon: Palette },
                 { id: "text", label: "文字", icon: Type },
+                { id: "background", label: "背景", icon: Palette },
+                { id: "filter", label: "滤镜", icon: Sparkles },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -1406,8 +1456,22 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             })}
           </div>
 
-          {/* Panel content */}
+          {/* Independently scrollable active material panel */}
           <div style={{ flex: 1, minWidth: 0, overflowY: "auto", padding: 12 }}>
+            {toolTab === "template" && (
+              <TemplatesBar
+                aspectRatio={zine.aspectRatio}
+                currentTemplateId={activePage.templateId}
+                isFreeformEdited={
+                  (!activePage.templateId || activePage.templateId === "blank") &&
+                  (activePage.layers.length > 0 || Boolean(activePage.background.customizedByUser))
+                }
+                isBlankUnedited={pageGuidance.isBlankUnedited}
+                onSelectTemplate={handleSelectTemplate}
+                onSkipToTab={(tab) => setToolTab(tab)}
+              />
+            )}
+
             {toolTab === "photo" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
@@ -1427,6 +1491,68 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     <Upload size={14} /> 导入照片
                   </button>
                 </div>
+
+                {/* State 2 contextual guidance: empty slots remaining */}
+                {pageGuidance.emptyPhotoSlotCount > 0 && (
+                  <div
+                    style={{
+                      padding: 9,
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--accent-soft)",
+                      border: "1px solid var(--accent-border)",
+                      fontSize: 11,
+                      color: "var(--accent)",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    当前页还有 <strong>{pageGuidance.emptyPhotoSlotCount}</strong> 个照片位待填充，可直接拍照、导入、点选照片池，或双击画布空位添图。
+                  </div>
+                )}
+
+                {/* State 3 contextual guidance: photos filled -> lightweight next-step shortcut */}
+                {pageGuidance.filledPhotoCount > 0 && (
+                  <div
+                    style={{
+                      padding: 9,
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--bg-elevated)",
+                      border: "1px solid var(--border-subtle)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 7,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: "var(--text-secondary)", lineHeight: 1.45 }}>
+                      已填充 {pageGuidance.filledPhotoCount} 张照片，可继续替换或为页面添加装饰：
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ height: 26, fontSize: 11, flex: 1 }}
+                        onClick={() => setToolTab("sticker")}
+                      >
+                        添加贴纸 <ArrowRight size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 26, fontSize: 11, padding: "0 9px" }}
+                        onClick={() => setToolTab("filter")}
+                      >
+                        滤镜
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 26, fontSize: 11, padding: "0 9px" }}
+                        onClick={() => setToolTab("background")}
+                      >
+                        背景
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {targetPhotoSlot ? (
                   <div
@@ -1452,7 +1578,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       lineHeight: 1.5,
                     }}
                   >
-                    当前为空白画布：可直接拍照、导入或点击下方照片池添加照片，也可先在画布下方选择单页模板。
+                    当前为空白画布：可直接拍照、导入或点击下方照片池添加照片，也可先在左侧「模板」面板选择单页模板。
                   </div>
                 )}
 
@@ -2096,16 +2222,43 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   );
                 })()
               ) : (
-                <span
-                  style={{
-                    color: "var(--text-muted)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  画布逻辑尺寸 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span> · 拖动照片调构图、双击照片精细裁切、双击文字编辑
-                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, overflow: "hidden" }}>
+                  <span
+                    style={{
+                      color: "var(--text-muted)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    画布 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span>
+                    {pageGuidance.isBlankUnedited
+                      ? " · 可在左侧选择模板，或自由添加照片与贴纸"
+                      : pageGuidance.emptyPhotoSlotCount > 0 && pageGuidance.filledPhotoCount === 0
+                        ? " · 双击画布空位或左侧添图"
+                        : " · 四角外围拖拽旋转、双击照片精细裁切、双击文字编辑"}
+                  </span>
+                  {pageGuidance.filledPhotoCount > 0 &&
+                    !pageGuidance.hasStickers &&
+                    toolTab !== "sticker" && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-pill"
+                        style={{
+                          height: 24,
+                          padding: "0 10px",
+                          fontSize: 11,
+                          color: "var(--accent)",
+                          borderColor: "var(--accent-border)",
+                          background: "var(--accent-soft)",
+                          flexShrink: 0,
+                        }}
+                        onClick={() => setToolTab("sticker")}
+                      >
+                        <Sticker size={11} /> 装饰页面
+                      </button>
+                    )}
+                </div>
               )}
             </div>
 
@@ -2195,17 +2348,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               onDropSticker={handleDropStickerOnCanvas}
             />
           </div>
-
-          {/* Single-page Templates Bar (below center canvas) */}
-          <TemplatesBar
-            aspectRatio={zine.aspectRatio}
-            currentTemplateId={activePage.templateId}
-            isFreeformEdited={
-              (!activePage.templateId || activePage.templateId === "blank") &&
-              (activePage.layers.length > 0 || Boolean(activePage.background.customizedByUser))
-            }
-            onSelectTemplate={handleSelectTemplate}
-          />
         </main>
 
         {/* Right Inspector & Layers */}
