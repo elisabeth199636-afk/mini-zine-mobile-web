@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Circle,
   Group,
   Image as KonvaImage,
   Layer as KonvaLayer,
@@ -10,11 +11,25 @@ import {
   Transformer,
 } from "react-konva";
 import type Konva from "konva";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Copy,
+  FlipHorizontal2,
+  Layers,
+  Lock,
+  Trash2,
+  Unlock,
+  X,
+} from "lucide-react";
 import { ASPECT_SPECS } from "../../types/zine";
 import type {
   AspectRatio,
   BackgroundConfig,
   DecorLayer,
+  FullscreenStickerDraft,
+  NormalStickerDraft,
   PhotoSlotLayer,
   PhotoTransform,
   StickerLayer,
@@ -41,6 +56,27 @@ import {
   isLayerEffectivelyLocked,
 } from "./photoTransformMath";
 
+const NORMAL_DRAFT_NODE_ID = "__normal_sticker_draft__";
+
+/** Crisp curved rotate cursor centered at (12, 12) */
+const ROTATE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%231d1d1f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-3-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E") 12 12, grab`;
+
+const ROTATE_ACTIVE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%230071e3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-3-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E") 12 12, grabbing`;
+
+function normalizeAngleDeg(deg: number): number {
+  let n = ((((deg + 180) % 360) + 360) % 360) - 180;
+  if (n <= -180) n = 180;
+  return Math.round(n * 10) / 10;
+}
+
+interface ActiveRotationState {
+  targetId: string;
+  rotation: number;
+  shiftSnap: boolean;
+  clientX: number;
+  clientY: number;
+}
+
 interface ZineCanvasProps {
   page: ZinePage;
   aspectRatio: AspectRatio;
@@ -48,11 +84,26 @@ interface ZineCanvasProps {
   selectedLayerId: string | null;
   photoEditMode: "content" | "frame";
   fineCropSlotId: string | null;
+  normalDraft: NormalStickerDraft | null;
+  fullscreenDraft: FullscreenStickerDraft | null;
+  viewportHostRef?: React.RefObject<HTMLDivElement | null>;
   onSelectLayer: (layerId: string | null) => void;
   onUpdateLayer: (layerId: string, patch: Partial<ZineLayer>, commitHistory?: boolean) => void;
   onEmptySlotClick: (slotId: string) => void;
   onEnterFineCrop: (slotId: string) => void;
   onExitFineCropCommit: () => void;
+  onUpdateNormalDraft: (patch: Partial<NormalStickerDraft>) => void;
+  onConfirmNormalDraft: () => void;
+  onCancelNormalDraft: () => void;
+  onConfirmFullscreenDraft: () => void;
+  onCancelFullscreenDraft: () => void;
+  onStackFullscreenDraft?: () => void;
+  onDuplicateLayer: (layerId: string) => void;
+  onDeleteLayer: (layerId: string) => void;
+  onMoveLayerOrder: (layerId: string, dir: "up" | "down") => void;
+  onToggleFlipX: (layerId: string) => void;
+  onToggleLock: (layerId: string) => void;
+  onDropSticker?: (stickerId: string, logicalX: number, logicalY: number) => void;
 }
 
 const BackgroundCanvasNode: React.FC<{
@@ -100,11 +151,13 @@ const FullscreenPatternNode: React.FC<{
   height: number;
   rotation: number;
   opacity: number;
+  flipX?: boolean;
   locked: boolean;
   onClick: () => void;
+  onInteractStart?: () => void;
   onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => void;
   onTransformEnd: (e: Konva.KonvaEventObject<Event>) => void;
-  nodeRef: (node: Konva.Image | null) => void;
+  nodeRef: (node: Konva.Group | null) => void;
 }> = ({
   stickerId,
   x,
@@ -113,8 +166,10 @@ const FullscreenPatternNode: React.FC<{
   height,
   rotation,
   opacity,
+  flipX,
   locked,
   onClick,
+  onInteractStart,
   onDragEnd,
   onTransformEnd,
   nodeRef,
@@ -129,9 +184,8 @@ const FullscreenPatternNode: React.FC<{
   }, [stickerId, width, height]);
 
   return (
-    <KonvaImage
+    <Group
       ref={nodeRef}
-      image={canvas}
       x={x + width / 2}
       y={y + height / 2}
       offsetX={width / 2}
@@ -144,9 +198,23 @@ const FullscreenPatternNode: React.FC<{
       draggable={!locked}
       onClick={locked ? undefined : onClick}
       onTap={locked ? undefined : onClick}
+      onDragStart={locked ? undefined : onInteractStart}
       onDragEnd={locked ? undefined : onDragEnd}
+      onTransformStart={locked ? undefined : onInteractStart}
       onTransformEnd={locked ? undefined : onTransformEnd}
-    />
+    >
+      <KonvaImage
+        image={canvas}
+        x={width / 2}
+        y={height / 2}
+        offsetX={width / 2}
+        offsetY={height / 2}
+        width={width}
+        height={height}
+        scaleX={flipX ? -1 : 1}
+        scaleY={1}
+      />
+    </Group>
   );
 };
 
@@ -158,11 +226,14 @@ const StaticUrlImageNode: React.FC<{
   height: number;
   rotation: number;
   opacity: number;
+  flipX?: boolean;
   locked: boolean;
+  isDraft?: boolean;
   onClick: () => void;
+  onInteractStart?: () => void;
   onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => void;
   onTransformEnd: (e: Konva.KonvaEventObject<Event>) => void;
-  nodeRef: (node: Konva.Image | null) => void;
+  nodeRef: (node: Konva.Group | null) => void;
 }> = ({
   url,
   x,
@@ -171,32 +242,37 @@ const StaticUrlImageNode: React.FC<{
   height,
   rotation,
   opacity,
+  flipX,
   locked,
+  isDraft,
   onClick,
+  onInteractStart,
   onDragEnd,
   onTransformEnd,
   nodeRef,
 }) => {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  // Tag image with its source URL to eliminate async race-condition flashes when rapidly switching stickers
+  const [loaded, setLoaded] = useState<{ url: string; img: HTMLImageElement } | null>(null);
 
   useEffect(() => {
     let active = true;
     getCachedStaticAssetImage(url)
-      .then((loaded) => {
-        if (active) setImg(loaded);
+      .then((img) => {
+        if (active) setLoaded({ url, img });
       })
       .catch(() => {
-        if (active) setImg(null);
+        if (active) setLoaded(null);
       });
     return () => {
       active = false;
     };
   }, [url]);
 
+  const currentImg = loaded && loaded.url === url ? loaded.img : undefined;
+
   return (
-    <KonvaImage
+    <Group
       ref={nodeRef}
-      image={img ?? undefined}
       x={x + width / 2}
       y={y + height / 2}
       offsetX={width / 2}
@@ -209,9 +285,36 @@ const StaticUrlImageNode: React.FC<{
       draggable={!locked}
       onClick={locked ? undefined : onClick}
       onTap={locked ? undefined : onClick}
+      onDragStart={locked ? undefined : onInteractStart}
       onDragEnd={locked ? undefined : onDragEnd}
+      onTransformStart={locked ? undefined : onInteractStart}
       onTransformEnd={locked ? undefined : onTransformEnd}
-    />
+    >
+      {isDraft && !currentImg && (
+        <Rect
+          x={0}
+          y={0}
+          width={width}
+          height={height}
+          fill="rgba(0, 113, 227, 0.08)"
+          stroke="#0071E3"
+          strokeWidth={1.5}
+          dash={[6, 4]}
+          cornerRadius={6}
+        />
+      )}
+      <KonvaImage
+        image={currentImg}
+        x={width / 2}
+        y={height / 2}
+        offsetX={width / 2}
+        offsetY={height / 2}
+        width={width}
+        height={height}
+        scaleX={flipX ? -1 : 1}
+        scaleY={1}
+      />
+    </Group>
   );
 };
 
@@ -222,9 +325,12 @@ const PhotoSlotNode: React.FC<{
   photoEditMode: "content" | "frame";
   isFineCropTarget: boolean;
   dimmed: boolean;
+  overrideRotation?: number;
   onSelect: () => void;
   onEmptyDblClick: () => void;
   onFilledDblClick: () => void;
+  onInteractStart?: () => void;
+  onInteractEnd?: () => void;
   onUpdateLayer: (patch: Partial<PhotoSlotLayer>, commitHistory?: boolean) => void;
   onLiveCropTransform?: (tf: PhotoTransform | null) => void;
   onPhotoCanvasReady?: (canvas: HTMLCanvasElement | null) => void;
@@ -236,9 +342,12 @@ const PhotoSlotNode: React.FC<{
   photoEditMode,
   isFineCropTarget,
   dimmed,
+  overrideRotation,
   onSelect,
   onEmptyDblClick,
   onFilledDblClick,
+  onInteractStart,
+  onInteractEnd,
   onUpdateLayer,
   onLiveCropTransform,
   onPhotoCanvasReady,
@@ -283,7 +392,6 @@ const PhotoSlotNode: React.FC<{
   }, [rawTf, filteredCanvas, layer.width, layer.height]);
 
   const hasPhoto = Boolean(layer.assetId);
-  // Content pan mode is the default for all filled photos (always enforced when frame is locked or in fine crop mode)
   const contentPanActive =
     hasPhoto && (isFineCropTarget || isFrameLocked || photoEditMode === "content");
   const frameDraggable = !isFrameLocked && !contentPanActive && !isFineCropTarget;
@@ -310,7 +418,7 @@ const PhotoSlotNode: React.FC<{
       offsetY={layer.height / 2}
       width={layer.width}
       height={layer.height}
-      rotation={layer.rotation}
+      rotation={overrideRotation ?? layer.rotation}
       opacity={dimmed ? layer.opacity * 0.28 : layer.opacity}
       draggable={frameDraggable}
       clipFunc={(ctx) => {
@@ -368,7 +476,11 @@ const PhotoSlotNode: React.FC<{
         if (isFineCropTarget) onLiveCropTransform?.(nextTf);
         onUpdateLayer({ photoTransform: nextTf }, false);
       }}
+      onDragStart={() => {
+        if (frameDraggable) onInteractStart?.();
+      }}
       onDragEnd={(e) => {
+        onInteractEnd?.();
         if (!frameDraggable) return;
         const node = e.target;
         onUpdateLayer(
@@ -379,11 +491,15 @@ const PhotoSlotNode: React.FC<{
           true
         );
       }}
+      onTransformStart={() => {
+        if (!isFrameLocked) onInteractStart?.();
+      }}
       onTransformEnd={(e) => {
+        onInteractEnd?.();
         if (isFrameLocked) return;
         const node = e.target;
-        const sx = node.scaleX();
-        const sy = node.scaleY();
+        const sx = Math.abs(node.scaleX());
+        const sy = Math.abs(node.scaleY());
         node.scaleX(1);
         node.scaleY(1);
         const nextW = Math.max(40, Math.round(layer.width * sx));
@@ -489,7 +605,6 @@ const PhotoSlotNode: React.FC<{
                 if (isFineCropTarget) {
                   onLiveCropTransform?.(clamped);
                 }
-                // In Fine Crop mode, commit history once when user clicks "完成"
                 onUpdateLayer({ photoTransform: clamped }, !isFineCropTarget);
               }}
             />
@@ -507,14 +622,30 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   selectedLayerId,
   photoEditMode,
   fineCropSlotId,
+  normalDraft,
+  fullscreenDraft,
+  viewportHostRef,
   onSelectLayer,
   onUpdateLayer,
   onEmptySlotClick,
   onEnterFineCrop,
   onExitFineCropCommit,
+  onUpdateNormalDraft,
+  onConfirmNormalDraft,
+  onCancelNormalDraft,
+  onConfirmFullscreenDraft,
+  onCancelFullscreenDraft,
+  onStackFullscreenDraft,
+  onDuplicateLayer,
+  onDeleteLayer,
+  onMoveLayerOrder,
+  onToggleFlipX,
+  onToggleLock,
+  onDropSticker,
 }) => {
   const spec = ASPECT_SPECS[aspectRatio];
   const nodeMapRef = useRef<Map<string, Konva.Node>>(new Map());
+  const stageRef = useRef<Konva.Stage | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -522,11 +653,97 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   const [textDraft, setTextDraft] = useState<string>("");
   const [fineCropCanvas, setFineCropCanvas] = useState<HTMLCanvasElement | null>(null);
   const [liveCropTransform, setLiveCropTransform] = useState<PhotoTransform | null>(null);
+  const [isInteracting, setIsInteracting] = useState<boolean>(false);
+  const [activeRotation, setActiveRotation] = useState<ActiveRotationState | null>(null);
+  const [viewportTick, setViewportTick] = useState<number>(0);
+
+  // Re-clamp floating toolbar on host viewport scroll/resize
+  useEffect(() => {
+    const host = viewportHostRef?.current;
+    if (!host) return;
+    const onScrollOrResize = () => setViewportTick((t) => t + 1);
+    host.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      host.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [viewportHostRef]);
 
   const sortedLayers = useMemo(
     () => [...page.layers].sort((a, b) => a.zIndex - b.zIndex),
     [page.layers]
   );
+
+  // Build visual display list with ephemeral fullscreen preview merged in-place without mutating page.layers
+  const displayLayers = useMemo(() => {
+    if (!fullscreenDraft) return sortedLayers;
+
+    if (fullscreenDraft.mode === "remove" && fullscreenDraft.targetLayerId) {
+      return sortedLayers.filter((l) => l.id !== fullscreenDraft.targetLayerId);
+    }
+
+    if (fullscreenDraft.mode === "replace" && fullscreenDraft.sticker) {
+      if (fullscreenDraft.targetLayerId) {
+        return sortedLayers.map((l) => {
+          if (l.id !== fullscreenDraft.targetLayerId || l.type !== "sticker") return l;
+          return {
+            ...l,
+            name: fullscreenDraft.sticker!.name,
+            stickerId: fullscreenDraft.sticker!.id,
+            assetUrl: fullscreenDraft.sticker!.file,
+            format: fullscreenDraft.sticker!.format,
+            locked: true, // Non-interactive during ephemeral preview
+          } as StickerLayer;
+        });
+      }
+      const maxZ = sortedLayers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+      const previewLayer: StickerLayer = {
+        id: "__fullscreen_preview__",
+        type: "sticker",
+        name: fullscreenDraft.sticker.name,
+        stickerId: fullscreenDraft.sticker.id,
+        assetUrl: fullscreenDraft.sticker.file,
+        format: fullscreenDraft.sticker.format,
+        x: 0,
+        y: 0,
+        width: spec.logicalWidth,
+        height: spec.logicalHeight,
+        rotation: 0,
+        opacity: 0.92,
+        zIndex: maxZ + 1,
+        locked: true,
+        origin: "user",
+        fullscreenRole: "primary",
+      };
+      return [...sortedLayers, previewLayer];
+    }
+
+    if (fullscreenDraft.mode === "stack" && fullscreenDraft.sticker) {
+      const maxZ = sortedLayers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+      const previewLayer: StickerLayer = {
+        id: "__fullscreen_preview__",
+        type: "sticker",
+        name: fullscreenDraft.sticker.name,
+        stickerId: fullscreenDraft.sticker.id,
+        assetUrl: fullscreenDraft.sticker.file,
+        format: fullscreenDraft.sticker.format,
+        x: 0,
+        y: 0,
+        width: spec.logicalWidth,
+        height: spec.logicalHeight,
+        rotation: 0,
+        opacity: 0.92,
+        zIndex: maxZ + 1,
+        locked: true,
+        origin: "user",
+        fullscreenRole: "extra",
+      };
+      return [...sortedLayers, previewLayer];
+    }
+
+    return sortedLayers;
+  }, [sortedLayers, fullscreenDraft, spec.logicalWidth, spec.logicalHeight]);
 
   const selectedLayer = useMemo(
     () => page.layers.find((l) => l.id === selectedLayerId) ?? null,
@@ -543,38 +760,102 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     [fineCropSlotId, page.layers]
   );
 
-  // Reset live drag override when exiting fine crop or when stored transform updates
   useEffect(() => {
     setLiveCropTransform(null);
   }, [fineCropSlotId, fineCropLayer?.photoTransform]);
 
-  // Attach Konva Transformer ONLY to unlocked non-content-panning layers (and never during Fine Crop Mode)
-  const shouldAttachTransformer = useMemo(() => {
-    if (!selectedLayer || editingTextId === selectedLayer.id || fineCropSlotId) return false;
-    const locked = isLayerEffectivelyLocked(selectedLayer);
-    if (locked) return false;
-    if (selectedLayer.type === "photoSlot" && selectedLayer.assetId && photoEditMode === "content") {
-      return false;
+  // Active transformable target: either normalDraft (takes priority) or selected unlocked formal layer
+  const transformTarget = useMemo<{
+    id: string;
+    isDraft: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    rotation: number;
+    keepRatio: boolean;
+    anchors: string[];
+  } | null>(() => {
+    if (fineCropSlotId) return null;
+
+    if (normalDraft) {
+      const rot =
+        activeRotation && activeRotation.targetId === NORMAL_DRAFT_NODE_ID
+          ? activeRotation.rotation
+          : normalDraft.rotation;
+      return {
+        id: NORMAL_DRAFT_NODE_ID,
+        isDraft: true,
+        x: normalDraft.x,
+        y: normalDraft.y,
+        width: normalDraft.width,
+        height: normalDraft.height,
+        rotation: rot,
+        keepRatio: true,
+        anchors: ["top-left", "top-right", "bottom-left", "bottom-right"],
+      };
     }
-    return true;
-  }, [selectedLayer, editingTextId, fineCropSlotId, photoEditMode]);
+
+    if (!selectedLayer || editingTextId === selectedLayer.id) return null;
+    if (isLayerEffectivelyLocked(selectedLayer)) return null;
+    if (selectedLayer.type === "photoSlot" && selectedLayer.assetId && photoEditMode === "content") {
+      return null;
+    }
+
+    const isNormalSticker =
+      selectedLayer.type === "sticker" && !isFullscreenStickerId(selectedLayer.stickerId);
+    const isSvgDecor = selectedLayer.type === "decor" && selectedLayer.shape === "svg";
+    const keepRatio = isNormalSticker || isSvgDecor;
+    const anchors = keepRatio
+      ? ["top-left", "top-right", "bottom-left", "bottom-right"]
+      : selectedLayer.type === "text"
+        ? ["top-left", "top-right", "bottom-left", "bottom-right", "middle-left", "middle-right"]
+        : [
+            "top-left",
+            "top-center",
+            "top-right",
+            "middle-right",
+            "bottom-right",
+            "bottom-center",
+            "bottom-left",
+            "middle-left",
+          ];
+
+    const rot =
+      activeRotation && activeRotation.targetId === selectedLayer.id
+        ? activeRotation.rotation
+        : selectedLayer.rotation;
+
+    return {
+      id: selectedLayer.id,
+      isDraft: false,
+      x: selectedLayer.x,
+      y: selectedLayer.y,
+      width: selectedLayer.width,
+      height: selectedLayer.height,
+      rotation: rot,
+      keepRatio,
+      anchors,
+    };
+  }, [normalDraft, selectedLayer, editingTextId, fineCropSlotId, photoEditMode, activeRotation]);
 
   useEffect(() => {
     const tr = trRef.current;
     if (!tr) return;
-    if (!shouldAttachTransformer || !selectedLayerId) {
+    if (!transformTarget) {
       tr.nodes([]);
       tr.getLayer()?.batchDraw();
       return;
     }
-    const node = nodeMapRef.current.get(selectedLayerId);
+    const node = nodeMapRef.current.get(transformTarget.id);
     if (node) {
       tr.nodes([node]);
+      tr.forceUpdate();
       tr.getLayer()?.batchDraw();
     } else {
       tr.nodes([]);
     }
-  }, [shouldAttachTransformer, selectedLayerId, sortedLayers]);
+  }, [transformTarget, displayLayers, normalDraft]);
 
   const editingTextLayer = useMemo(
     () =>
@@ -592,14 +873,95 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     setEditingTextId(null);
   };
 
-  const keepRatio =
-    (selectedLayer?.type === "sticker" &&
-      !isFullscreenStickerId(selectedLayer.stickerId)) ||
-    (selectedLayer?.type === "decor" && selectedLayer.shape === "svg");
-
   const STAGE_PAD = 42;
   const artW = spec.logicalWidth * zoom;
   const artH = spec.logicalHeight * zoom;
+
+  const startCornerRotation = (
+    e: Konva.KonvaEventObject<MouseEvent | TouchEvent>,
+    target: NonNullable<typeof transformTarget>
+  ) => {
+    e.cancelBubble = true;
+    e.evt.preventDefault();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.container().getBoundingClientRect();
+    const centerClientX = rect.left + STAGE_PAD + (target.x + target.width / 2) * zoom;
+    const centerClientY = rect.top + STAGE_PAD + (target.y + target.height / 2) * zoom;
+
+    const getPointerXY = (evt: MouseEvent | TouchEvent) => {
+      if ("touches" in evt && evt.touches.length > 0) {
+        return { x: evt.touches[0].clientX, y: evt.touches[0].clientY };
+      }
+      if ("changedTouches" in evt && evt.changedTouches.length > 0) {
+        return { x: evt.changedTouches[0].clientX, y: evt.changedTouches[0].clientY };
+      }
+      const me = evt as MouseEvent;
+      return { x: me.clientX, y: me.clientY };
+    };
+
+    const startPt = getPointerXY(e.evt);
+    const startAngle =
+      (Math.atan2(startPt.y - centerClientY, startPt.x - centerClientX) * 180) / Math.PI;
+    const initialRotation = target.rotation || 0;
+    let latestRotation = initialRotation;
+    let didMove = false;
+
+    document.body.style.cursor = ROTATE_ACTIVE_CURSOR;
+    stage.container().style.cursor = ROTATE_ACTIVE_CURSOR;
+
+    setActiveRotation({
+      targetId: target.id,
+      rotation: initialRotation,
+      shiftSnap: "shiftKey" in e.evt ? Boolean(e.evt.shiftKey) : false,
+      clientX: startPt.x,
+      clientY: startPt.y,
+    });
+
+    const handleMove = (ev: MouseEvent | TouchEvent) => {
+      const pt = getPointerXY(ev);
+      const curAngle = (Math.atan2(pt.y - centerClientY, pt.x - centerClientX) * 180) / Math.PI;
+      let nextRot = normalizeAngleDeg(initialRotation + (curAngle - startAngle));
+      const shift = "shiftKey" in ev ? Boolean(ev.shiftKey) : false;
+      if (shift) {
+        nextRot = normalizeAngleDeg(Math.round(nextRot / 15) * 15);
+      }
+      latestRotation = nextRot;
+      didMove = true;
+      setActiveRotation({
+        targetId: target.id,
+        rotation: nextRot,
+        shiftSnap: shift,
+        clientX: pt.x,
+        clientY: pt.y,
+      });
+    };
+
+    const handleEnd = () => {
+      window.removeEventListener("mousemove", handleMove);
+      window.removeEventListener("mouseup", handleEnd);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleEnd);
+      document.body.style.cursor = "";
+      if (stageRef.current) {
+        stageRef.current.container().style.cursor = "default";
+      }
+      setActiveRotation(null);
+
+      if (didMove && Math.abs(latestRotation - initialRotation) >= 0.05) {
+        if (target.isDraft) {
+          onUpdateNormalDraft({ rotation: latestRotation });
+        } else {
+          onUpdateLayer(target.id, { rotation: latestRotation }, true);
+        }
+      }
+    };
+
+    window.addEventListener("mousemove", handleMove);
+    window.addEventListener("mouseup", handleEnd);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleEnd);
+  };
 
   const findPhotoSlotAtLogicalPoint = (lx: number, ly: number): PhotoSlotLayer | null => {
     const slots = [...sortedLayers]
@@ -621,6 +983,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   };
 
   const handleStageDoubleClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (normalDraft) return;
     const stage = e.target.getStage();
     const ptr = stage?.getPointerPosition();
     if (!ptr) return;
@@ -634,7 +997,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     }
   };
 
-  // Compute Fine Crop overflow preview geometry
   const fineCropOverlay = useMemo(() => {
     if (!fineCropLayer || !fineCropCanvas) return null;
     const raw = liveCropTransform ?? fineCropLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
@@ -660,11 +1022,132 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     };
   }, [fineCropLayer, fineCropCanvas, liveCropTransform]);
 
-  // Subtle selection outline for a selected PhotoSlot when Transformer is not attached (locked or content-pan mode)
   const selectedPhotoOutline =
-    selectedLayer?.type === "photoSlot" && !shouldAttachTransformer && !fineCropSlotId
+    selectedLayer?.type === "photoSlot" && !transformTarget && !fineCropSlotId && !normalDraft
       ? selectedLayer
       : null;
+
+  // Compute clamped floating toolbar coordinates (in stageContainerRef pixel space)
+  const computeClampedFloatingPos = (
+    box: { x: number; y: number; width: number; height: number; rotation: number },
+    estBarW: number,
+    estBarH = 38
+  ): { left: number; top: number } => {
+    const rad = ((box.rotation ?? 0) * Math.PI) / 180;
+    const absCos = Math.abs(Math.cos(rad));
+    const absSin = Math.abs(Math.sin(rad));
+    const halfH = ((box.width * absSin + box.height * absCos) / 2) * zoom;
+    const cx = STAGE_PAD + (box.x + box.width / 2) * zoom;
+    const cy = STAGE_PAD + (box.y + box.height / 2) * zoom;
+
+    const totalW = artW + STAGE_PAD * 2;
+    const totalH = artH + STAGE_PAD * 2;
+
+    // Leave generous 38px clearance above/below AABB so outer corner rotation zones (~30px) are never obstructed
+    const CLEARANCE = 38;
+    let desiredTop = cy - halfH - CLEARANCE - estBarH;
+    let minLeft = estBarW / 2 + 8;
+    let maxLeft = totalW - estBarW / 2 - 8;
+    let minTop = 8;
+    let maxTop = totalH - estBarH - 8;
+
+    const host = viewportHostRef?.current;
+    const stageEl = stageContainerRef.current;
+    if (host && stageEl) {
+      const hostRect = host.getBoundingClientRect();
+      const stageRect = stageEl.getBoundingClientRect();
+      const visLeft = hostRect.left - stageRect.left;
+      const visTop = hostRect.top - stageRect.top;
+      const visRight = visLeft + hostRect.width;
+      const visBottom = visTop + hostRect.height;
+
+      minLeft = Math.max(8, visLeft + estBarW / 2 + 12);
+      maxLeft = Math.min(totalW - 8, visRight - estBarW / 2 - 12);
+      minTop = visTop + 10;
+      maxTop = visBottom - estBarH - 10;
+
+      if (desiredTop < minTop) {
+        const belowTop = cy + halfH + CLEARANCE;
+        if (belowTop <= maxTop) {
+          desiredTop = belowTop;
+        } else {
+          desiredTop = minTop;
+        }
+      }
+    } else if (desiredTop < 8) {
+      desiredTop = Math.min(totalH - estBarH - 8, cy + halfH + CLEARANCE);
+    }
+
+    const clampedLeft =
+      minLeft <= maxLeft ? Math.max(minLeft, Math.min(maxLeft, cx)) : totalW / 2;
+    const clampedTop = Math.max(minTop, Math.min(maxTop, desiredTop));
+    return { left: clampedLeft, top: clampedTop };
+  };
+
+  // Floating toolbar model (formal selected object OR draft confirmation bar)
+  const floatingToolbar = useMemo(() => {
+    void viewportTick;
+    if (isInteracting || activeRotation || fineCropSlotId || editingTextId) return null;
+
+    if (normalDraft) {
+      const pos = computeClampedFloatingPos(normalDraft, 260, 38);
+      return { kind: "normalDraft" as const, ...pos };
+    }
+
+    if (fullscreenDraft) {
+      const totalW = artW + STAGE_PAD * 2;
+      let top = STAGE_PAD + 12;
+      let left = totalW / 2;
+      const host = viewportHostRef?.current;
+      const stageEl = stageContainerRef.current;
+      if (host && stageEl) {
+        const hostRect = host.getBoundingClientRect();
+        const stageRect = stageEl.getBoundingClientRect();
+        top = Math.max(10, hostRect.top - stageRect.top + 12);
+        left = hostRect.left - stageRect.left + hostRect.width / 2;
+      }
+      return { kind: "fullscreenDraft" as const, left, top };
+    }
+
+    if (
+      selectedLayer &&
+      (selectedLayer.type === "sticker" ||
+        selectedLayer.type === "text" ||
+        selectedLayer.type === "decor")
+    ) {
+      const locked = isLayerEffectivelyLocked(selectedLayer);
+      const estW = locked ? 132 : selectedLayer.type === "sticker" ? 234 : 204;
+      const pos = computeClampedFloatingPos(selectedLayer, estW, 38);
+      return { kind: "formalLayer" as const, layer: selectedLayer, locked, ...pos };
+    }
+
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    viewportTick,
+    isInteracting,
+    activeRotation,
+    fineCropSlotId,
+    editingTextId,
+    normalDraft,
+    fullscreenDraft,
+    selectedLayer,
+    zoom,
+    artW,
+    artH,
+  ]);
+
+  const selectedLayerOrderInfo = useMemo(() => {
+    if (!selectedLayer) return { canUp: false, canDown: false };
+    const idx = sortedLayers.findIndex((l) => l.id === selectedLayer.id);
+    return {
+      canUp: idx >= 0 && idx < sortedLayers.length - 1,
+      canDown: idx > 0,
+    };
+  }, [selectedLayer, sortedLayers]);
+
+  // Zoom-invariant logical unit for 1 screen px
+  const invZoom = 1 / Math.max(0.15, zoom);
 
   return (
     <div
@@ -674,6 +1157,23 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
         width: artW + STAGE_PAD * 2,
         height: artH + STAGE_PAD * 2,
         flexShrink: 0,
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("application/x-minizine-sticker")) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }
+      }}
+      onDrop={(e) => {
+        const stickerId = e.dataTransfer.getData("application/x-minizine-sticker");
+        if (!stickerId || !onDropSticker) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = stageContainerRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const lx = (e.clientX - rect.left - STAGE_PAD) / zoom;
+        const ly = (e.clientY - rect.top - STAGE_PAD) / zoom;
+        onDropSticker(stickerId, lx, ly);
       }}
     >
       {/* Visual shadow behind the Zine artboard */}
@@ -692,6 +1192,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
       />
 
       <Stage
+        ref={stageRef}
         width={artW + STAGE_PAD * 2}
         height={artH + STAGE_PAD * 2}
         x={STAGE_PAD}
@@ -703,7 +1204,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             if (editingTextLayer) commitTextEdit();
             if (fineCropSlotId) {
               onExitFineCropCommit();
-            } else {
+            } else if (!normalDraft) {
               onSelectLayer(null);
             }
           }
@@ -726,20 +1227,24 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           />
         </KonvaLayer>
 
-        {/* Editable Objects Layer (rendered strictly in visual zIndex order) */}
+        {/* Formal Objects Layer (plus in-place fullscreen preview, rendered strictly in zIndex order) */}
         <KonvaLayer
           clipX={0}
           clipY={0}
           clipWidth={spec.logicalWidth}
           clipHeight={spec.logicalHeight}
         >
-          {sortedLayers.map((layer) => {
+          {displayLayers.map((layer) => {
             const isDimmedByFineCrop = Boolean(fineCropSlotId && layer.id !== fineCropSlotId);
             const effectiveLocked = isLayerEffectivelyLocked(layer);
+            const liveRot =
+              activeRotation && activeRotation.targetId === layer.id
+                ? activeRotation.rotation
+                : layer.rotation;
 
             if (layer.type === "decor") {
               const dec = layer as DecorLayer;
-              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const locked = effectiveLocked || Boolean(fineCropSlotId) || Boolean(normalDraft);
               const visOpacity = isDimmedByFineCrop ? dec.opacity * 0.28 : dec.opacity;
               if (dec.shape === "svg" && dec.assetUrl) {
                 return (
@@ -750,7 +1255,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                     y={dec.y}
                     width={dec.width}
                     height={dec.height}
-                    rotation={dec.rotation}
+                    rotation={liveRot}
                     opacity={visOpacity}
                     locked={locked}
                     nodeRef={(n) => {
@@ -758,7 +1263,9 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                       else nodeMapRef.current.delete(dec.id);
                     }}
                     onClick={() => onSelectLayer(dec.id)}
+                    onInteractStart={() => setIsInteracting(true)}
                     onDragEnd={(e) => {
+                      setIsInteracting(false);
                       onUpdateLayer(
                         dec.id,
                         {
@@ -769,9 +1276,10 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                       );
                     }}
                     onTransformEnd={(e) => {
+                      setIsInteracting(false);
                       const n = e.target;
-                      const sx = n.scaleX();
-                      const sy = n.scaleY();
+                      const sx = Math.abs(n.scaleX());
+                      const sy = Math.abs(n.scaleY());
                       n.scaleX(1);
                       n.scaleY(1);
                       const nw = Math.max(20, Math.round(dec.width * sx));
@@ -804,7 +1312,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   offsetY={dec.height / 2}
                   width={dec.width}
                   height={dec.height}
-                  rotation={dec.rotation}
+                  rotation={liveRot}
                   opacity={visOpacity}
                   fill={dec.fill}
                   stroke={dec.stroke}
@@ -813,7 +1321,9 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   listening={!locked}
                   draggable={!locked}
                   onClick={locked ? undefined : () => onSelectLayer(dec.id)}
+                  onDragStart={locked ? undefined : () => setIsInteracting(true)}
                   onDragEnd={(e) => {
+                    setIsInteracting(false);
                     onUpdateLayer(
                       dec.id,
                       {
@@ -823,10 +1333,12 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                       true
                     );
                   }}
+                  onTransformStart={locked ? undefined : () => setIsInteracting(true)}
                   onTransformEnd={(e) => {
+                    setIsInteracting(false);
                     const n = e.target;
-                    const sx = n.scaleX();
-                    const sy = n.scaleY();
+                    const sx = Math.abs(n.scaleX());
+                    const sy = Math.abs(n.scaleY());
                     n.scaleX(1);
                     n.scaleY(1);
                     const nw = Math.max(20, Math.round(dec.width * sx));
@@ -854,16 +1366,18 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 <PhotoSlotNode
                   key={slot.id}
                   layer={slot}
-                  isSelected={selectedLayerId === slot.id}
-                  isFrameLocked={effectiveLocked}
+                  isSelected={selectedLayerId === slot.id && !normalDraft}
+                  isFrameLocked={effectiveLocked || Boolean(normalDraft)}
                   photoEditMode={photoEditMode}
                   isFineCropTarget={isFineCropTarget}
                   dimmed={isDimmedByFineCrop}
+                  overrideRotation={liveRot}
                   nodeRef={(n) => {
                     if (n) nodeMapRef.current.set(slot.id, n);
                     else nodeMapRef.current.delete(slot.id);
                   }}
                   onSelect={() => {
+                    if (normalDraft) return;
                     if (fineCropSlotId && fineCropSlotId !== slot.id) {
                       onExitFineCropCommit();
                     }
@@ -871,6 +1385,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   }}
                   onEmptyDblClick={() => onEmptySlotClick(slot.id)}
                   onFilledDblClick={() => onEnterFineCrop(slot.id)}
+                  onInteractStart={() => setIsInteracting(true)}
+                  onInteractEnd={() => setIsInteracting(false)}
                   onUpdateLayer={(patch, commit) => onUpdateLayer(slot.id, patch, commit)}
                   onLiveCropTransform={isFineCropTarget ? setLiveCropTransform : undefined}
                   onPhotoCanvasReady={isFineCropTarget ? setFineCropCanvas : undefined}
@@ -880,9 +1396,9 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
             if (layer.type === "sticker") {
               const stk = layer as StickerLayer;
-              const isFullscreen = isFullscreenPatternSticker(stk.stickerId);
-              // Locked fullscreen decorative layers stay above photos visually, while passing pointer hits through!
-              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const isFullscreenPattern = isFullscreenPatternSticker(stk.stickerId);
+              const locked =
+                effectiveLocked || Boolean(fineCropSlotId) || Boolean(normalDraft);
               const visOpacity = isDimmedByFineCrop ? stk.opacity * 0.25 : stk.opacity;
 
               const commonProps = {
@@ -890,15 +1406,18 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 y: stk.y,
                 width: stk.width,
                 height: stk.height,
-                rotation: stk.rotation,
+                rotation: liveRot,
                 opacity: visOpacity,
+                flipX: stk.flipX,
                 locked,
-                nodeRef: (n: Konva.Image | null) => {
+                nodeRef: (n: Konva.Group | null) => {
                   if (n) nodeMapRef.current.set(stk.id, n);
                   else nodeMapRef.current.delete(stk.id);
                 },
                 onClick: () => onSelectLayer(stk.id),
+                onInteractStart: () => setIsInteracting(true),
                 onDragEnd: (e: Konva.KonvaEventObject<DragEvent>) => {
+                  setIsInteracting(false);
                   onUpdateLayer(
                     stk.id,
                     {
@@ -909,9 +1428,10 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   );
                 },
                 onTransformEnd: (e: Konva.KonvaEventObject<Event>) => {
+                  setIsInteracting(false);
                   const n = e.target;
-                  const sx = n.scaleX();
-                  const sy = n.scaleY();
+                  const sx = Math.abs(n.scaleX());
+                  const sy = Math.abs(n.scaleY());
                   n.scaleX(1);
                   n.scaleY(1);
                   const nw = Math.max(24, Math.round(stk.width * sx));
@@ -929,7 +1449,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   );
                 },
               };
-              if (isFullscreen) {
+              if (isFullscreenPattern) {
                 return (
                   <FullscreenPatternNode
                     key={stk.id}
@@ -943,7 +1463,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
             if (layer.type === "text") {
               const txt = layer as TextLayer;
-              const locked = effectiveLocked || Boolean(fineCropSlotId);
+              const locked = effectiveLocked || Boolean(fineCropSlotId) || Boolean(normalDraft);
               const visOpacity = isDimmedByFineCrop ? txt.opacity * 0.28 : txt.opacity;
               const fontStyle =
                 txt.fontWeight === "900"
@@ -972,7 +1492,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   fill={txt.color}
                   align={txt.align}
                   lineHeight={txt.lineHeight ?? 1.2}
-                  rotation={txt.rotation}
+                  rotation={liveRot}
                   opacity={visOpacity}
                   listening={!locked}
                   draggable={!locked}
@@ -987,7 +1507,9 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                           setTextDraft(txt.content);
                         }
                   }
+                  onDragStart={locked ? undefined : () => setIsInteracting(true)}
                   onDragEnd={(e) => {
+                    setIsInteracting(false);
                     onUpdateLayer(
                       txt.id,
                       {
@@ -997,10 +1519,12 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                       true
                     );
                   }}
+                  onTransformStart={locked ? undefined : () => setIsInteracting(true)}
                   onTransformEnd={(e) => {
+                    setIsInteracting(false);
                     const n = e.target;
-                    const sx = n.scaleX();
-                    const sy = n.scaleY();
+                    const sx = Math.abs(n.scaleX());
+                    const sy = Math.abs(n.scaleY());
                     n.scaleX(1);
                     n.scaleY(1);
                     const avgScale = (sx + sy) / 2;
@@ -1024,11 +1548,63 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             }
             return null;
           })}
+
+          {/* Ephemeral Normal Sticker Draft (movable, scalable, rotatable; never persisted or exported) */}
+          {normalDraft && !fineCropSlotId && (
+            <StaticUrlImageNode
+              key="normal-sticker-draft"
+              url={normalDraft.assetUrl}
+              x={normalDraft.x}
+              y={normalDraft.y}
+              width={normalDraft.width}
+              height={normalDraft.height}
+              rotation={
+                activeRotation && activeRotation.targetId === NORMAL_DRAFT_NODE_ID
+                  ? activeRotation.rotation
+                  : normalDraft.rotation
+              }
+              opacity={normalDraft.opacity}
+              flipX={normalDraft.flipX}
+              locked={false}
+              isDraft
+              nodeRef={(n) => {
+                if (n) nodeMapRef.current.set(NORMAL_DRAFT_NODE_ID, n);
+                else nodeMapRef.current.delete(NORMAL_DRAFT_NODE_ID);
+              }}
+              onClick={() => {
+                // Draft stays selected
+              }}
+              onInteractStart={() => setIsInteracting(true)}
+              onDragEnd={(e) => {
+                setIsInteracting(false);
+                onUpdateNormalDraft({
+                  x: Math.round(e.target.x() - normalDraft.width / 2),
+                  y: Math.round(e.target.y() - normalDraft.height / 2),
+                });
+              }}
+              onTransformEnd={(e) => {
+                setIsInteracting(false);
+                const n = e.target;
+                const sx = Math.abs(n.scaleX());
+                const sy = Math.abs(n.scaleY());
+                n.scaleX(1);
+                n.scaleY(1);
+                const nw = Math.max(24, Math.round(normalDraft.width * sx));
+                const nh = Math.max(24, Math.round(normalDraft.height * sy));
+                onUpdateNormalDraft({
+                  width: nw,
+                  height: nh,
+                  x: Math.round(n.x() - nw / 2),
+                  y: Math.round(n.y() - nh / 2),
+                  rotation: Math.round(n.rotation() * 10) / 10,
+                });
+              }}
+            />
+          )}
         </KonvaLayer>
 
-        {/* UI Overlay Layer: Fine Crop translucent overflow + Rule-of-Thirds + Selection Outline + Transformer (never exported) */}
+        {/* UI Overlay Layer: Fine Crop guides + Outer Corner Rotation Zones + Transformer (never exported) */}
         <KonvaLayer>
-          {/* Fine Crop Mode visual guides */}
           {fineCropOverlay && (
             <Group
               x={fineCropOverlay.layer.x + fineCropOverlay.layer.width / 2}
@@ -1038,7 +1614,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
               rotation={fineCropOverlay.layer.rotation}
               listening={false}
             >
-              {/* Translucent unclipped overflow photo so user sees cropped-out area */}
               <KonvaImage
                 image={fineCropOverlay.canvas}
                 x={fineCropOverlay.layer.width / 2 + fineCropOverlay.tf.offsetX}
@@ -1053,8 +1628,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 opacity={0.32}
                 listening={false}
               />
-
-              {/* Rule-of-thirds composition grid */}
               {[1 / 3, 2 / 3].map((ratio) => (
                 <React.Fragment key={ratio}>
                   <Line
@@ -1085,8 +1658,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   />
                 </React.Fragment>
               ))}
-
-              {/* Crisp Photo Frame boundary */}
               <Rect
                 x={0}
                 y={0}
@@ -1102,7 +1673,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             </Group>
           )}
 
-          {/* Subtle selection ring when a locked/content-mode PhotoSlot is selected */}
           {selectedPhotoOutline && (
             <Group
               x={selectedPhotoOutline.x + selectedPhotoOutline.width / 2}
@@ -1126,15 +1696,61 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             </Group>
           )}
 
+          {/* Zoom-invariant 4-corner OUTER rotation hit zones (placed BEFORE Transformer so corner scale handles stay on top) */}
+          {transformTarget && !isInteracting && (
+            <Group
+              x={transformTarget.x + transformTarget.width / 2}
+              y={transformTarget.y + transformTarget.height / 2}
+              rotation={transformTarget.rotation}
+            >
+              {(
+                [
+                  [-1, -1],
+                  [1, -1],
+                  [1, 1],
+                  [-1, 1],
+                ] as const
+              ).map(([sx, sy]) => (
+                <Circle
+                  key={`${sx}_${sy}`}
+                  name={`rotate-zone-${sx}_${sy}`}
+                  x={sx * (transformTarget.width / 2 + 15 * invZoom)}
+                  y={sy * (transformTarget.height / 2 + 15 * invZoom)}
+                  radius={14 * invZoom}
+                  fill="rgba(0, 113, 227, 0.001)"
+                  listening
+                  onMouseEnter={(e) => {
+                    const container = e.target.getStage()?.container();
+                    if (container) container.style.cursor = ROTATE_CURSOR;
+                  }}
+                  onMouseLeave={(e) => {
+                    if (activeRotation) return;
+                    const container = e.target.getStage()?.container();
+                    if (container) container.style.cursor = "default";
+                  }}
+                  onMouseDown={(e) => startCornerRotation(e, transformTarget)}
+                  onTouchStart={(e) => startCornerRotation(e, transformTarget)}
+                />
+              ))}
+            </Group>
+          )}
+
           <Transformer
             ref={trRef}
-            keepRatio={Boolean(keepRatio)}
-            rotateEnabled
-            rotateAnchorOffset={26}
-            rotationSnaps={[0, 45, 90, 135, 180, -45, -90, -135]}
-            rotationSnapTolerance={4}
-            borderStroke="#0071E3"
+            keepRatio={Boolean(transformTarget?.keepRatio)}
+            enabledAnchors={
+              transformTarget?.anchors ?? [
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right",
+              ]
+            }
+            rotateEnabled={false}
+            flipEnabled={false}
+            borderStroke={transformTarget?.isDraft ? "#0071E3" : "#0071E3"}
             borderStrokeWidth={1.5}
+            borderDash={transformTarget?.isDraft ? [5, 4] : undefined}
             anchorStroke="#0071E3"
             anchorFill="#FFFFFF"
             anchorSize={10}
@@ -1146,6 +1762,238 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           />
         </KonvaLayer>
       </Stage>
+
+      {/* Live Rotation Angle HUD pill while actively rotating via corner outer zones */}
+      {activeRotation && (
+        <div
+          style={{
+            position: "fixed",
+            left: activeRotation.clientX + 16,
+            top: activeRotation.clientY - 34,
+            zIndex: 1500,
+            pointerEvents: "none",
+            padding: "4px 9px",
+            borderRadius: 999,
+            background: "rgba(29, 29, 31, 0.88)",
+            color: "#ffffff",
+            fontSize: 11,
+            fontWeight: 600,
+            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.2)",
+            whiteSpace: "nowrap",
+          }}
+          className="mono"
+        >
+          {Math.round(activeRotation.rotation)}°
+          {activeRotation.shiftSnap ? " · 15°吸附" : ""}
+        </div>
+      )}
+
+      {/* Floating Quick Toolbar / Draft Confirmation Bar (HTML overlay, never exported) */}
+      {floatingToolbar && (
+        <div
+          data-testid="floating-object-toolbar"
+          className="apple-glass"
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{
+            position: "absolute",
+            left: floatingToolbar.left,
+            top: floatingToolbar.top,
+            transform: "translateX(-50%)",
+            zIndex: 40,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            padding: "5px 7px",
+            borderRadius: 12,
+            border: "1px solid rgba(0, 0, 0, 0.1)",
+            boxShadow: "var(--shadow-popover)",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {floatingToolbar.kind === "normalDraft" && normalDraft && (
+            <>
+              <span
+                className="badge badge-accent"
+                style={{ height: 24, fontSize: 11, padding: "0 8px" }}
+              >
+                试用中 · {normalDraft.name}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon-sm"
+                title="水平翻转"
+                onClick={() => onUpdateNormalDraft({ flipX: !normalDraft.flipX })}
+                style={{
+                  color: normalDraft.flipX ? "var(--accent)" : undefined,
+                  background: normalDraft.flipX ? "var(--accent-soft)" : undefined,
+                }}
+              >
+                <FlipHorizontal2 size={14} />
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ height: 26, padding: "0 10px", fontSize: 11 }}
+                onClick={onConfirmNormalDraft}
+              >
+                <Check size={12} /> 确认添加
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ height: 26, padding: "0 9px", fontSize: 11 }}
+                onClick={onCancelNormalDraft}
+              >
+                <X size={12} /> 取消
+              </button>
+            </>
+          )}
+
+          {floatingToolbar.kind === "fullscreenDraft" && fullscreenDraft && (
+            <>
+              <span
+                className="badge badge-accent"
+                style={{ height: 24, fontSize: 11, padding: "0 8px" }}
+              >
+                {fullscreenDraft.mode === "remove"
+                  ? "预览移除主全屏贴纸"
+                  : fullscreenDraft.mode === "stack"
+                    ? `叠加预览 · ${fullscreenDraft.sticker?.name ?? ""}`
+                    : `全屏预览 · ${fullscreenDraft.sticker?.name ?? ""}`}
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ height: 26, padding: "0 10px", fontSize: 11 }}
+                onClick={onConfirmFullscreenDraft}
+              >
+                <Check size={12} />{" "}
+                {fullscreenDraft.mode === "remove"
+                  ? "确认移除"
+                  : fullscreenDraft.mode === "stack"
+                    ? "确认叠加"
+                    : fullscreenDraft.targetLayerId
+                      ? "确认替换"
+                      : "确认应用"}
+              </button>
+              {fullscreenDraft.mode === "replace" &&
+                fullscreenDraft.targetLayerId &&
+                fullscreenDraft.sticker &&
+                onStackFullscreenDraft && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ height: 26, padding: "0 9px", fontSize: 11 }}
+                    onClick={onStackFullscreenDraft}
+                    title="保留现有主全屏贴纸，并将当前预览作为独立叠加层新增"
+                  >
+                    <Layers size={12} /> 新增叠加
+                  </button>
+                )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ height: 26, padding: "0 9px", fontSize: 11 }}
+                onClick={onCancelFullscreenDraft}
+              >
+                <X size={12} /> 取消
+              </button>
+            </>
+          )}
+
+          {floatingToolbar.kind === "formalLayer" && (
+            <>
+              {floatingToolbar.locked ? (
+                <>
+                  <span style={{ fontSize: 11, color: "var(--text-secondary)", padding: "0 4px" }}>
+                    已锁定
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ height: 26, padding: "0 10px", fontSize: 11 }}
+                    onClick={() => onToggleLock(floatingToolbar.layer.id)}
+                  >
+                    <Unlock size={12} /> 解锁
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon-sm"
+                    title="复制对象"
+                    onClick={() => onDuplicateLayer(floatingToolbar.layer.id)}
+                  >
+                    <Copy size={14} />
+                  </button>
+                  {floatingToolbar.layer.type === "sticker" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon-sm"
+                      title="水平翻转"
+                      onClick={() => onToggleFlipX(floatingToolbar.layer.id)}
+                      style={{
+                        color: (floatingToolbar.layer as StickerLayer).flipX
+                          ? "var(--accent)"
+                          : undefined,
+                        background: (floatingToolbar.layer as StickerLayer).flipX
+                          ? "var(--accent-soft)"
+                          : undefined,
+                      }}
+                    >
+                      <FlipHorizontal2 size={14} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon-sm"
+                    title="上移一层"
+                    disabled={!selectedLayerOrderInfo.canUp}
+                    onClick={() => onMoveLayerOrder(floatingToolbar.layer.id, "up")}
+                  >
+                    <ArrowUp size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon-sm"
+                    title="下移一层"
+                    disabled={!selectedLayerOrderInfo.canDown}
+                    onClick={() => onMoveLayerOrder(floatingToolbar.layer.id, "down")}
+                  >
+                    <ArrowDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon-sm"
+                    title="锁定图层"
+                    onClick={() => onToggleLock(floatingToolbar.layer.id)}
+                  >
+                    <Lock size={13} />
+                  </button>
+                  <span
+                    style={{
+                      width: 1,
+                      height: 16,
+                      background: "var(--border-hairline)",
+                      margin: "0 2px",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon-sm"
+                    title="删除 (Delete)"
+                    onClick={() => onDeleteLayer(floatingToolbar.layer.id)}
+                    style={{ color: "var(--danger-text)" }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {/* Inline Text Editing Overlay */}
       {editingTextLayer && (

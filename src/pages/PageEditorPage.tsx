@@ -13,6 +13,7 @@ import {
   BookOpen,
   Download,
   Copy,
+  FlipHorizontal2,
   Trash2,
   ArrowUp,
   ArrowDown,
@@ -31,8 +32,11 @@ import {
 } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type {
+  AspectDimensions,
   AssetRecord,
   BackgroundConfig,
+  FullscreenStickerDraft,
+  NormalStickerDraft,
   PageTemplate,
   PhotoSlotLayer,
   PhotoTransform,
@@ -50,6 +54,7 @@ import {
   BACKGROUND_TEXTURES,
   FILTERS_CATALOG,
   FONT_OPTIONS,
+  getStickerMetaById,
   isFullscreenStickerId,
   MASTERGO_BG_SWATCHES,
 } from "../features/zine/assetsCatalog";
@@ -70,6 +75,85 @@ import { PagesBar } from "../components/PagesBar";
 import { StickerLibraryPanel } from "../components/StickerLibraryPanel";
 
 type LeftToolTab = "photo" | "filter" | "sticker" | "background" | "text";
+
+function computeInitialNormalStickerSize(meta: StickerMeta, spec: AspectDimensions) {
+  const baseTargetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
+  const naturalMax = Math.max(1, meta.width, meta.height);
+  const targetMax =
+    meta.format === "svg"
+      ? baseTargetMax
+      : Math.min(baseTargetMax, Math.max(116, Math.round(naturalMax * 1.35)));
+  const scale = targetMax / naturalMax;
+  return {
+    width: Math.max(24, Math.round(meta.width * scale)),
+    height: Math.max(24, Math.round(meta.height * scale)),
+  };
+}
+
+function computeSwitchedNormalStickerBox(
+  prev: NormalStickerDraft,
+  meta: StickerMeta,
+  spec: AspectDimensions
+) {
+  const cx = prev.x + prev.width / 2;
+  const cy = prev.y + prev.height / 2;
+  const targetArea = Math.max(24 * 24, prev.width * prev.height);
+  const aspect = Math.max(0.08, meta.width / Math.max(1, meta.height));
+  let width = Math.sqrt(targetArea * aspect);
+  let height = Math.sqrt(targetArea / aspect);
+
+  const maxW = spec.logicalWidth * 0.86;
+  const maxH = spec.logicalHeight * 0.86;
+  if (width > maxW || height > maxH) {
+    const shrink = Math.min(maxW / width, maxH / height);
+    width *= shrink;
+    height *= shrink;
+  }
+  if (width < 24 || height < 24) {
+    const grow = Math.max(24 / width, 24 / height);
+    width *= grow;
+    height *= grow;
+  }
+
+  const w = Math.round(width);
+  const h = Math.round(height);
+  return {
+    width: w,
+    height: h,
+    x: Math.round(cx - w / 2),
+    y: Math.round(cy - h / 2),
+  };
+}
+
+/**
+ * Locate the user's replaceable primary full-screen decorative sticker on the page:
+ * - Never matches template-instantiated (`origin: "template"`) or V0.1.0 legacy (`origin: undefined`) overlays.
+ * - Matches explicitly tagged `fullscreenRole: "primary"`.
+ * - For V0.2.0 pages with exactly ONE untagged user full-screen sticker, treats it as replaceable primary.
+ * - For historical pages with 2+ untagged user full-screen stickers, preserves all of them without auto-merging.
+ */
+function findPrimaryUserFullscreenSticker(layers: ZineLayer[]): StickerLayer | null {
+  const explicit = layers.find(
+    (l): l is StickerLayer =>
+      l.type === "sticker" &&
+      l.origin === "user" &&
+      isFullscreenStickerId(l.stickerId) &&
+      l.fullscreenRole === "primary"
+  );
+  if (explicit) return explicit;
+
+  const untaggedUserFs = layers.filter(
+    (l): l is StickerLayer =>
+      l.type === "sticker" &&
+      l.origin === "user" &&
+      isFullscreenStickerId(l.stickerId) &&
+      !l.fullscreenRole
+  );
+  if (untaggedUserFs.length === 1) {
+    return untaggedUserFs[0];
+  }
+  return null;
+}
 
 interface PageEditorPageProps {
   zine: Zine;
@@ -144,6 +228,20 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const [pendingDeletePage, setPendingDeletePage] = useState<ZinePage | null>(null);
   const [pageActionBusy, setPageActionBusy] = useState<boolean>(false);
 
+  // Ephemeral UI-only sticker trial states (never persisted to IndexedDB or exported)
+  const [normalDraft, setNormalDraft] = useState<NormalStickerDraft | null>(null);
+  const [fullscreenDraft, setFullscreenDraft] = useState<FullscreenStickerDraft | null>(null);
+  const normalDraftRef = useRef<NormalStickerDraft | null>(null);
+  const fullscreenDraftRef = useRef<FullscreenStickerDraft | null>(null);
+  normalDraftRef.current = normalDraft;
+  fullscreenDraftRef.current = fullscreenDraft;
+  const draftTokenCounterRef = useRef<number>(0);
+
+  const [pendingDraftGuard, setPendingDraftGuard] = useState<{
+    actionLabel: string;
+    run: () => void | Promise<void>;
+  } | null>(null);
+
   // Per-session Undo/Redo history for the currently open page
   const [past, setPast] = useState<ZinePage[]>([]);
   const [future, setFuture] = useState<ZinePage[]>([]);
@@ -165,6 +263,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     setPhotoEditMode("content");
     setFineCropSlotId(null);
     cropInitialSnapshotRef.current = null;
+    setNormalDraft(null);
+    setFullscreenDraft(null);
+    normalDraftRef.current = null;
+    fullscreenDraftRef.current = null;
     dirtyRef.current = false;
   }, [activePageId]);
 
@@ -263,6 +365,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         setPast(nextPast);
         setFuture([]);
       }
+      pageRef.current = next;
       onPageUpdated(next);
       scheduleAutosave(next);
     },
@@ -279,6 +382,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     futureRef.current = nextFuture;
     setPast(nextPast);
     setFuture(nextFuture);
+    pageRef.current = prev;
     onPageUpdated(prev);
     scheduleAutosave(prev);
   }, [onPageUpdated, scheduleAutosave]);
@@ -293,6 +397,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     futureRef.current = nextFuture;
     setFuture(nextFuture);
     setPast(nextPast);
+    pageRef.current = next;
     onPageUpdated(next);
     scheduleAutosave(next);
   }, [onPageUpdated, scheduleAutosave]);
@@ -319,28 +424,66 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     [applyPageChange]
   );
 
-  const handleDeleteSelected = useCallback(() => {
-    if (!selectedLayerId) return;
-    const target = pageRef.current.layers.find((l) => l.id === selectedLayerId);
-    if (!target) return;
-    if (target.type === "photoSlot" && target.assetId) {
-      // Deleting on a filled photoSlot first clears photo, or if already empty removes slot
+  const handleDeleteLayerById = useCallback(
+    (layerId: string, viaKeyboard = false) => {
+      const target = pageRef.current.layers.find((l) => l.id === layerId);
+      if (!target) return;
+      if (isLayerEffectivelyLocked(target)) {
+        if (viaKeyboard) {
+          notify("warning", "已锁定的图层不可通过快捷键删除，请先在图层面板解锁");
+        } else {
+          notify("warning", "该图层已锁定，请先解锁后再删除");
+        }
+        return;
+      }
+      if (target.type === "photoSlot" && target.assetId) {
+        applyPageChange((cur) => ({
+          ...cur,
+          layers: cur.layers.map((l) =>
+            l.id === target.id && l.type === "photoSlot"
+              ? { ...l, assetId: undefined, filterId: "original", photoTransform: undefined }
+              : l
+          ),
+        }));
+        return;
+      }
       applyPageChange((cur) => ({
         ...cur,
-        layers: cur.layers.map((l) =>
-          l.id === target.id && l.type === "photoSlot"
-            ? { ...l, assetId: undefined, filterId: "original", photoTransform: undefined }
-            : l
-        ),
+        layers: cur.layers.filter((l) => l.id !== layerId),
       }));
-      return;
-    }
-    applyPageChange((cur) => ({
-      ...cur,
-      layers: cur.layers.filter((l) => l.id !== selectedLayerId),
-    }));
-    setSelectedLayerId(null);
-  }, [selectedLayerId, applyPageChange]);
+      if (selectedLayerId === layerId) {
+        setSelectedLayerId(null);
+      }
+    },
+    [selectedLayerId, applyPageChange, notify]
+  );
+
+  const handleDeleteSelected = useCallback(
+    (viaKeyboard = false) => {
+      if (!selectedLayerId) return;
+      handleDeleteLayerById(selectedLayerId, viaKeyboard);
+    },
+    [selectedLayerId, handleDeleteLayerById]
+  );
+
+  const handleToggleFlipX = useCallback(
+    (layerId: string) => {
+      const target = pageRef.current.layers.find((l) => l.id === layerId);
+      if (!target || target.type !== "sticker" || isLayerEffectivelyLocked(target)) return;
+      handleUpdateLayer(layerId, { flipX: !target.flipX } as Partial<StickerLayer>, true);
+    },
+    [handleUpdateLayer]
+  );
+
+  const handleToggleLock = useCallback(
+    (layerId: string) => {
+      const target = pageRef.current.layers.find((l) => l.id === layerId);
+      if (!target) return;
+      const currentlyLocked = isLayerEffectivelyLocked(target);
+      handleUpdateLayer(layerId, { locked: !currentlyLocked }, true);
+    },
+    [handleUpdateLayer]
+  );
 
   const handleEnterFineCrop = useCallback((slotId: string) => {
     const slot = pageRef.current.layers.find(
@@ -424,7 +567,306 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     [assets, handleUpdateLayer]
   );
 
-  // Keyboard shortcuts (safe when typing in inputs/textareas)
+  const handleSelectNormalSticker = useCallback(
+    (meta: StickerMeta) => {
+      // Clear any unconfirmed fullscreen preview only if user explicitly starts a normal sticker trial?
+      // Keeping fullscreen preview independent unless user cancels/confirms avoids surprising loss,
+      // while normal draft immediately takes focus on canvas.
+      const nextToken = ++draftTokenCounterRef.current;
+      setSelectedLayerId(null);
+      setNormalDraft((prev) => {
+        if (prev) {
+          const box = computeSwitchedNormalStickerBox(prev, meta, spec);
+          const next: NormalStickerDraft = {
+            draftToken: nextToken,
+            stickerId: meta.id,
+            name: meta.name,
+            assetUrl: meta.file,
+            format: meta.format,
+            x: box.x,
+            y: box.y,
+            width: box.width,
+            height: box.height,
+            rotation: prev.rotation,
+            opacity: prev.opacity,
+            flipX: prev.flipX,
+          };
+          normalDraftRef.current = next;
+          return next;
+        }
+        const { width, height } = computeInitialNormalStickerSize(meta, spec);
+        const next: NormalStickerDraft = {
+          draftToken: nextToken,
+          stickerId: meta.id,
+          name: meta.name,
+          assetUrl: meta.file,
+          format: meta.format,
+          x: Math.round((spec.logicalWidth - width) / 2),
+          y: Math.round((spec.logicalHeight - height) / 2),
+          width,
+          height,
+          rotation: 0,
+          opacity: 1,
+          flipX: false,
+        };
+        normalDraftRef.current = next;
+        return next;
+      });
+    },
+    [spec]
+  );
+
+  const handleUpdateNormalDraft = useCallback((patch: Partial<NormalStickerDraft>) => {
+    setNormalDraft((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, ...patch };
+      normalDraftRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleConfirmNormalDraft = useCallback(() => {
+    const draft = normalDraftRef.current;
+    if (!draft) return;
+    normalDraftRef.current = null;
+    setNormalDraft(null);
+
+    const current = pageRef.current;
+    const maxZ = current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+    const newId = generateId("lyr");
+    const newSticker: StickerLayer = {
+      id: newId,
+      type: "sticker",
+      name: draft.name,
+      stickerId: draft.stickerId,
+      assetUrl: draft.assetUrl,
+      format: draft.format,
+      x: draft.x,
+      y: draft.y,
+      width: draft.width,
+      height: draft.height,
+      rotation: draft.rotation,
+      opacity: draft.opacity,
+      flipX: draft.flipX,
+      zIndex: maxZ + 1,
+      locked: false,
+      origin: "user",
+      modifiedByUser: true,
+    };
+    applyPageChange((cur) => ({
+      ...cur,
+      layers: [...cur.layers, newSticker],
+    }));
+    setSelectedLayerId(newId);
+  }, [applyPageChange]);
+
+  const handleCancelNormalDraft = useCallback(() => {
+    normalDraftRef.current = null;
+    setNormalDraft(null);
+  }, []);
+
+  const primaryUserFullscreenLayer = useMemo(
+    () => findPrimaryUserFullscreenSticker(activePage.layers),
+    [activePage.layers]
+  );
+
+  const handleSelectFullscreenSticker = useCallback(
+    (meta: StickerMeta | null, mode: "replace" | "stack" = "replace") => {
+      const primary = findPrimaryUserFullscreenSticker(pageRef.current.layers);
+
+      if (meta === null) {
+        // User selected "无"
+        if (!primary) {
+          fullscreenDraftRef.current = null;
+          setFullscreenDraft(null);
+          return;
+        }
+        const next: FullscreenStickerDraft = {
+          mode: "remove",
+          sticker: null,
+          targetLayerId: primary.id,
+        };
+        fullscreenDraftRef.current = next;
+        setFullscreenDraft(next);
+        setSelectedLayerId(null);
+        return;
+      }
+
+      const effectiveMode: "replace" | "stack" = mode === "stack" && primary ? "stack" : "replace";
+      const next: FullscreenStickerDraft = {
+        mode: effectiveMode,
+        sticker: meta,
+        targetLayerId: effectiveMode === "replace" ? (primary?.id ?? null) : null,
+      };
+      fullscreenDraftRef.current = next;
+      setFullscreenDraft(next);
+      setSelectedLayerId(null);
+    },
+    []
+  );
+
+  const commitFullscreenDraftWithMode = useCallback(
+    (overrideMode?: "stack") => {
+      const draft = fullscreenDraftRef.current;
+      if (!draft) return;
+      fullscreenDraftRef.current = null;
+      setFullscreenDraft(null);
+
+      const mode = overrideMode ?? draft.mode;
+
+      if (mode === "remove") {
+        if (!draft.targetLayerId) return;
+        applyPageChange((cur) => ({
+          ...cur,
+          layers: cur.layers.filter((l) => l.id !== draft.targetLayerId),
+        }));
+        if (selectedLayerId === draft.targetLayerId) {
+          setSelectedLayerId(null);
+        }
+        return;
+      }
+
+      if (!draft.sticker) return;
+      const meta = draft.sticker;
+      const current = pageRef.current;
+
+      if (mode === "replace" && draft.targetLayerId) {
+        const targetExists = current.layers.some((l) => l.id === draft.targetLayerId);
+        if (targetExists) {
+          applyPageChange((cur) => ({
+            ...cur,
+            layers: cur.layers.map((l) =>
+              l.id === draft.targetLayerId && l.type === "sticker"
+                ? ({
+                    ...l,
+                    name: meta.name,
+                    stickerId: meta.id,
+                    assetUrl: meta.file,
+                    format: meta.format,
+                    fullscreenRole: "primary",
+                    modifiedByUser: true,
+                  } as StickerLayer)
+                : l
+            ),
+          }));
+          setSelectedLayerId(draft.targetLayerId);
+          return;
+        }
+      }
+
+      const maxZ = current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+      const newId = generateId("lyr");
+      const newLayer: StickerLayer = {
+        id: newId,
+        type: "sticker",
+        name: meta.name,
+        stickerId: meta.id,
+        assetUrl: meta.file,
+        format: meta.format,
+        x: 0,
+        y: 0,
+        width: spec.logicalWidth,
+        height: spec.logicalHeight,
+        rotation: 0,
+        opacity: 0.92,
+        zIndex: maxZ + 1,
+        locked: false,
+        origin: "user",
+        modifiedByUser: true,
+        fullscreenRole: mode === "stack" ? "extra" : "primary",
+      };
+      applyPageChange((cur) => ({
+        ...cur,
+        layers: [...cur.layers, newLayer],
+      }));
+      setSelectedLayerId(newId);
+    },
+    [applyPageChange, selectedLayerId, spec.logicalWidth, spec.logicalHeight]
+  );
+
+  const handleConfirmFullscreenDraft = useCallback(
+    () => commitFullscreenDraftWithMode(),
+    [commitFullscreenDraftWithMode]
+  );
+
+  const handleStackFullscreenDraft = useCallback(
+    () => commitFullscreenDraftWithMode("stack"),
+    [commitFullscreenDraftWithMode]
+  );
+
+  const handleCancelFullscreenDraft = useCallback(() => {
+    fullscreenDraftRef.current = null;
+    setFullscreenDraft(null);
+  }, []);
+
+  const handleDropStickerOnCanvas = useCallback(
+    (stickerId: string, logicalX: number, logicalY: number) => {
+      const meta = getStickerMetaById(stickerId);
+      if (!meta) return;
+
+      // Clear active normal draft so the newly dropped formal sticker becomes immediately selected
+      if (normalDraftRef.current) {
+        normalDraftRef.current = null;
+        setNormalDraft(null);
+      }
+
+      if (meta.category === "fullscreen") {
+        handleSelectFullscreenSticker(meta, "replace");
+        return;
+      }
+
+      const { width, height } = computeInitialNormalStickerSize(meta, spec);
+      const x = Math.max(
+        -Math.round(width * 0.4),
+        Math.min(Math.round(spec.logicalWidth - width * 0.6), Math.round(logicalX - width / 2))
+      );
+      const y = Math.max(
+        -Math.round(height * 0.4),
+        Math.min(Math.round(spec.logicalHeight - height * 0.6), Math.round(logicalY - height / 2))
+      );
+      const current = pageRef.current;
+      const maxZ = current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+      const newId = generateId("lyr");
+      const newSticker: StickerLayer = {
+        id: newId,
+        type: "sticker",
+        name: meta.name,
+        stickerId: meta.id,
+        assetUrl: meta.file,
+        format: meta.format,
+        x,
+        y,
+        width,
+        height,
+        rotation: 0,
+        opacity: 1,
+        flipX: false,
+        zIndex: maxZ + 1,
+        locked: false,
+        origin: "user",
+        modifiedByUser: true,
+      };
+      applyPageChange((cur) => ({
+        ...cur,
+        layers: [...cur.layers, newSticker],
+      }));
+      setSelectedLayerId(newId);
+    },
+    [spec, applyPageChange, handleSelectFullscreenSticker]
+  );
+
+  const runWithDraftGuard = useCallback(
+    (actionLabel: string, run: () => void | Promise<void>) => {
+      if (normalDraftRef.current || fullscreenDraftRef.current) {
+        setPendingDraftGuard({ actionLabel, run });
+        return;
+      }
+      void run();
+    },
+    []
+  );
+
+  // Keyboard shortcuts (safe when typing in inputs/textareas; never deletes locked objects)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
@@ -450,6 +892,32 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         }
       }
 
+      if (normalDraftRef.current) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleConfirmNormalDraft();
+          return;
+        }
+        if (e.key === "Escape" || e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          handleCancelNormalDraft();
+          return;
+        }
+      }
+
+      if (fullscreenDraftRef.current) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleConfirmFullscreenDraft();
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          handleCancelFullscreenDraft();
+          return;
+        }
+      }
+
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -465,7 +933,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       if (e.key === "Delete" || e.key === "Backspace") {
         if (selectedLayerId && !fineCropSlotId) {
           e.preventDefault();
-          handleDeleteSelected();
+          handleDeleteSelected(true);
         }
         return;
       }
@@ -483,6 +951,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     fineCropSlotId,
     handleCancelFineCrop,
     handleCommitFineCrop,
+    handleConfirmNormalDraft,
+    handleCancelNormalDraft,
+    handleConfirmFullscreenDraft,
+    handleCancelFullscreenDraft,
   ]);
 
   const flushBeforeNavigate = async (nextAction: () => void | Promise<void>) => {
@@ -516,6 +988,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       setFineCropSlotId(null);
       cropInitialSnapshotRef.current = null;
       onPageUpdated(nextPage);
+      pageRef.current = nextPage;
       scheduleAutosave(nextPage);
 
       if (overflowAssetIds.length > 0) {
@@ -530,19 +1003,21 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   const handleSelectTemplate = useCallback(
     (tpl: PageTemplate) => {
-      const current = pageRef.current;
-      const analysis = analyzeTemplateSwitch(current, tpl);
-      if (analysis.overflowCount > 0) {
-        setPendingTemplateSwitch({
-          template: tpl,
-          filledCount: analysis.filledPhotos.length,
-          overflowCount: analysis.overflowCount,
-        });
-        return;
-      }
-      commitTemplateSwitch(tpl);
+      runWithDraftGuard(`切换模板「${tpl.templateName}」`, () => {
+        const current = pageRef.current;
+        const analysis = analyzeTemplateSwitch(current, tpl);
+        if (analysis.overflowCount > 0) {
+          setPendingTemplateSwitch({
+            template: tpl,
+            filledCount: analysis.filledPhotos.length,
+            overflowCount: analysis.overflowCount,
+          });
+          return;
+        }
+        commitTemplateSwitch(tpl);
+      });
     },
-    [commitTemplateSwitch]
+    [commitTemplateSwitch, runWithDraftGuard]
   );
 
   const handleRequestDeletePage = useCallback(
@@ -647,51 +1122,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     }
   };
 
-  const handleAddSticker = useCallback((meta: StickerMeta) => {
-    const current = pageRef.current;
-    const maxZ = current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
-    const isFullscreenSticker = meta.category === "fullscreen";
-    const baseTargetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
-    const naturalMax = Math.max(1, meta.width, meta.height);
-    // Keep small raster stickers (e.g. buttons) crisp without excessive upscaling, while preserving exact aspect ratio
-    const targetMax =
-      meta.format === "svg"
-        ? baseTargetMax
-        : Math.min(baseTargetMax, Math.max(116, Math.round(naturalMax * 1.35)));
-    const scale = targetMax / naturalMax;
-    const w = isFullscreenSticker
-      ? spec.logicalWidth
-      : Math.max(24, Math.round(meta.width * scale));
-    const h = isFullscreenSticker
-      ? spec.logicalHeight
-      : Math.max(24, Math.round(meta.height * scale));
-    const newId = generateId("lyr");
-    const newSticker: StickerLayer = {
-      id: newId,
-      type: "sticker",
-      name: meta.name,
-      stickerId: meta.id,
-      assetUrl: meta.file,
-      format: meta.format,
-      x: isFullscreenSticker ? 0 : Math.round((spec.logicalWidth - w) / 2),
-      y: isFullscreenSticker ? 0 : Math.round((spec.logicalHeight - h) / 2),
-      width: w,
-      height: h,
-      rotation: 0,
-      opacity: isFullscreenSticker ? 0.92 : 1,
-      zIndex: maxZ + 1,
-      // User-added stickers (both normal and full-screen) stay immediately editable; template full-screen overlays remain locked/click-through
-      locked: false,
-      origin: "user",
-      modifiedByUser: true,
-    };
-    applyPageChange((cur) => ({
-      ...cur,
-      layers: [...cur.layers, newSticker],
-    }));
-    setSelectedLayerId(newId);
-  }, [spec.logicalWidth, spec.logicalHeight, applyPageChange]);
-
   const handleAddText = (preset?: {
     content: string;
     fontSize: number;
@@ -730,24 +1160,36 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     setSelectedLayerId(newId);
   };
 
+  const handleDuplicateLayerById = useCallback(
+    (layerId: string) => {
+      const target = pageRef.current.layers.find((l) => l.id === layerId);
+      if (!target || target.type === "photoSlot" || isLayerEffectivelyLocked(target)) return;
+      const maxZ = pageRef.current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+      const copy: ZineLayer = {
+        ...(structuredClone(target) as ZineLayer),
+        id: generateId("lyr"),
+        name: `${target.name} 副本`,
+        x: target.x + 24,
+        y: target.y + 24,
+        zIndex: maxZ + 1,
+        origin: "user",
+        modifiedByUser: true,
+        ...(target.type === "sticker" && isFullscreenStickerId(target.stickerId)
+          ? { fullscreenRole: "extra" as const }
+          : {}),
+      };
+      applyPageChange((cur) => ({
+        ...cur,
+        layers: [...cur.layers, copy],
+      }));
+      setSelectedLayerId(copy.id);
+    },
+    [applyPageChange]
+  );
+
   const handleDuplicateSelected = () => {
-    if (!selectedLayer || selectedLayer.type === "photoSlot") return;
-    const maxZ = activePage.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
-    const copy: ZineLayer = {
-      ...(structuredClone(selectedLayer) as ZineLayer),
-      id: generateId("lyr"),
-      name: `${selectedLayer.name} 副本`,
-      x: selectedLayer.x + 24,
-      y: selectedLayer.y + 24,
-      zIndex: maxZ + 1,
-      origin: "user",
-      modifiedByUser: true,
-    };
-    applyPageChange((cur) => ({
-      ...cur,
-      layers: [...cur.layers, copy],
-    }));
-    setSelectedLayerId(copy.id);
+    if (!selectedLayerId) return;
+    handleDuplicateLayerById(selectedLayerId);
   };
 
   const moveLayerOrder = (layerId: string, direction: "up" | "down") => {
@@ -808,7 +1250,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             className="btn btn-ghost btn-sm"
             style={{ flexShrink: 0 }}
             disabled={explicitSaving}
-            onClick={() => flushBeforeNavigate(onSaveAndExit)}
+            onClick={() => runWithDraftGuard("返回画册总览", () => flushBeforeNavigate(onSaveAndExit))}
           >
             <ArrowLeft size={14} /> 返回总览
           </button>
@@ -872,20 +1314,28 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           </button>
           <button
             className="btn btn-secondary btn-sm btn-pill"
-            onClick={() => flushBeforeNavigate(() => onOpenPreview(activePage.index))}
+            onClick={() =>
+              runWithDraftGuard("进入翻页预览", () =>
+                flushBeforeNavigate(() => onOpenPreview(activePage.index))
+              )
+            }
           >
             <BookOpen size={14} /> 预览
           </button>
           <button
             className="btn btn-secondary btn-sm btn-pill"
-            onClick={() => flushBeforeNavigate(() => onOpenExport(activePage.id))}
+            onClick={() =>
+              runWithDraftGuard("导出当前页面", () =>
+                flushBeforeNavigate(() => onOpenExport(activePage.id))
+              )
+            }
           >
             <Download size={14} /> 导出本页
           </button>
           <button
             className="btn btn-primary btn-sm btn-pill"
             disabled={explicitSaving}
-            onClick={() => flushBeforeNavigate(onSaveAndExit)}
+            onClick={() => runWithDraftGuard("保存并返回总览", () => flushBeforeNavigate(onSaveAndExit))}
           >
             <Save size={14} /> {explicitSaving ? "保存中..." : "保存并返回"}
           </button>
@@ -1162,8 +1612,17 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             {toolTab === "sticker" && (
               <StickerLibraryPanel
                 activeCategory={stickerCat}
+                activeNormalDraft={normalDraft}
+                activeFullscreenDraft={fullscreenDraft}
+                primaryFullscreenStickerId={primaryUserFullscreenLayer?.stickerId ?? null}
                 onCategoryChange={setStickerCat}
-                onAddSticker={handleAddSticker}
+                onSelectNormalSticker={handleSelectNormalSticker}
+                onSelectFullscreenSticker={handleSelectFullscreenSticker}
+                onConfirmNormalDraft={handleConfirmNormalDraft}
+                onCancelNormalDraft={handleCancelNormalDraft}
+                onConfirmFullscreenDraft={handleConfirmFullscreenDraft}
+                onCancelFullscreenDraft={handleCancelFullscreenDraft}
+                onStackFullscreenDraft={handleStackFullscreenDraft}
               />
             )}
 
@@ -1707,6 +2166,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               selectedLayerId={selectedLayerId}
               photoEditMode={photoEditMode}
               fineCropSlotId={fineCropSlotId}
+              normalDraft={normalDraft}
+              fullscreenDraft={fullscreenDraft}
+              viewportHostRef={canvasHostRef}
               onSelectLayer={(id) => {
                 setSelectedLayerId(id);
                 if (!id) setPhotoEditMode("content");
@@ -1719,6 +2181,18 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               }}
               onEnterFineCrop={handleEnterFineCrop}
               onExitFineCropCommit={handleCommitFineCrop}
+              onUpdateNormalDraft={handleUpdateNormalDraft}
+              onConfirmNormalDraft={handleConfirmNormalDraft}
+              onCancelNormalDraft={handleCancelNormalDraft}
+              onConfirmFullscreenDraft={handleConfirmFullscreenDraft}
+              onCancelFullscreenDraft={handleCancelFullscreenDraft}
+              onStackFullscreenDraft={handleStackFullscreenDraft}
+              onDuplicateLayer={handleDuplicateLayerById}
+              onDeleteLayer={(id) => handleDeleteLayerById(id, false)}
+              onMoveLayerOrder={moveLayerOrder}
+              onToggleFlipX={handleToggleFlipX}
+              onToggleLock={handleToggleLock}
+              onDropSticker={handleDropStickerOnCanvas}
             />
           </div>
 
@@ -1769,7 +2243,20 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <strong style={{ fontSize: 13 }}>{selectedLayer.name}</strong>
                   <div style={{ display: "flex", gap: 4 }}>
-                    {selectedLayer.type !== "photoSlot" && (
+                    {selectedLayer.type === "sticker" && !isLayerEffectivelyLocked(selectedLayer) && (
+                      <button
+                        className="btn btn-ghost btn-icon-sm"
+                        onClick={() => handleToggleFlipX(selectedLayer.id)}
+                        title="水平翻转"
+                        style={{
+                          color: selectedLayer.flipX ? "var(--accent)" : undefined,
+                          background: selectedLayer.flipX ? "var(--accent-soft)" : undefined,
+                        }}
+                      >
+                        <FlipHorizontal2 size={14} />
+                      </button>
+                    )}
+                    {selectedLayer.type !== "photoSlot" && !isLayerEffectivelyLocked(selectedLayer) && (
                       <button
                         className="btn btn-ghost btn-icon-sm"
                         onClick={handleDuplicateSelected}
@@ -1780,8 +2267,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     )}
                     <button
                       className="btn btn-ghost btn-icon-sm"
-                      onClick={handleDeleteSelected}
-                      title="删除 (Delete)"
+                      disabled={isLayerEffectivelyLocked(selectedLayer)}
+                      onClick={() => handleDeleteSelected(false)}
+                      title={
+                        isLayerEffectivelyLocked(selectedLayer)
+                          ? "图层已锁定，请先解锁"
+                          : "删除 (Delete)"
+                      }
                     >
                       <Trash2 size={14} color="var(--danger-text)" />
                     </button>
@@ -2303,25 +2795,101 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         pages={pages}
         activePageId={activePage.id}
         busy={explicitSaving || pageActionBusy}
-        onSelectPage={(pid) => flushBeforeNavigate(() => onSwitchPage(pid))}
-        onAddPage={() => {
-          setPageActionBusy(true);
-          flushBeforeNavigate(() => onAddPage()).finally(() => setPageActionBusy(false));
-        }}
-        onDuplicatePage={(pid) => {
-          setPageActionBusy(true);
-          flushBeforeNavigate(() => onDuplicatePage(pid)).finally(() =>
-            setPageActionBusy(false)
-          );
-        }}
-        onRequestDeletePage={handleRequestDeletePage}
-        onReorderPages={(fromIdx, toIdx) => {
-          setPageActionBusy(true);
-          flushBeforeNavigate(() => onReorderPages(fromIdx, toIdx)).finally(() =>
-            setPageActionBusy(false)
-          );
-        }}
+        onSelectPage={(pid) =>
+          runWithDraftGuard("切换页面", () => flushBeforeNavigate(() => onSwitchPage(pid)))
+        }
+        onAddPage={() =>
+          runWithDraftGuard("新增空白页面", () => {
+            setPageActionBusy(true);
+            flushBeforeNavigate(() => onAddPage()).finally(() => setPageActionBusy(false));
+          })
+        }
+        onDuplicatePage={(pid) =>
+          runWithDraftGuard("复制页面", () => {
+            setPageActionBusy(true);
+            flushBeforeNavigate(() => onDuplicatePage(pid)).finally(() =>
+              setPageActionBusy(false)
+            );
+          })
+        }
+        onRequestDeletePage={(page) =>
+          runWithDraftGuard("删除页面", () => handleRequestDeletePage(page))
+        }
+        onReorderPages={(fromIdx, toIdx) =>
+          runWithDraftGuard("调整页面顺序", () => {
+            setPageActionBusy(true);
+            flushBeforeNavigate(() => onReorderPages(fromIdx, toIdx)).finally(() =>
+              setPageActionBusy(false)
+            );
+          })
+        }
       />
+
+      {/* Unconfirmed Sticker Draft Guard Modal */}
+      <Modal
+        open={Boolean(pendingDraftGuard)}
+        onClose={() => setPendingDraftGuard(null)}
+        title="存在未确认的试用贴纸"
+        maxWidth={450}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setPendingDraftGuard(null)}
+            >
+              继续编辑
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                const action = pendingDraftGuard?.run;
+                setPendingDraftGuard(null);
+                handleCancelNormalDraft();
+                handleCancelFullscreenDraft();
+                if (action) void action();
+              }}
+            >
+              放弃试用并继续
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                const action = pendingDraftGuard?.run;
+                setPendingDraftGuard(null);
+                if (normalDraftRef.current) handleConfirmNormalDraft();
+                if (fullscreenDraftRef.current) handleConfirmFullscreenDraft();
+                if (action) void action();
+              }}
+            >
+              确认添加并继续
+            </button>
+          </>
+        }
+      >
+        {pendingDraftGuard && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="alert-warning">
+              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>
+                即将执行「<strong>{pendingDraftGuard.actionLabel}</strong>」，当前画布上还有未确认的试用贴纸
+                {normalDraft ? `「${normalDraft.name}」` : ""}
+                {fullscreenDraft
+                  ? fullscreenDraft.mode === "remove"
+                    ? "（移除主全屏装饰预览）"
+                    : `「${fullscreenDraft.sticker?.name ?? ""}」`
+                  : ""}
+                。
+              </span>
+            </div>
+            <div style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6 }}>
+              未确认的试用贴纸不会自动保存或进入导出。您可以先将其确认添加为正式图层，或直接放弃本次试用后继续。
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Template switch photo-overflow protection modal */}
       <Modal

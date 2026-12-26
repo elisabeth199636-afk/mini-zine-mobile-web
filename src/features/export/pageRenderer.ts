@@ -241,6 +241,7 @@ async function drawStickerLayer(ctx: CanvasRenderingContext2D, layer: StickerLay
     const cy = layer.y + layer.height / 2;
     ctx.translate(cx, cy);
     ctx.rotate(((layer.rotation ?? 0) * Math.PI) / 180);
+    if (layer.flipX) ctx.scale(-1, 1);
     ctx.translate(-layer.width / 2, -layer.height / 2);
     drawFullscreenPatternToContext(ctx, layer.stickerId, layer.width, layer.height);
     ctx.restore();
@@ -254,6 +255,7 @@ async function drawStickerLayer(ctx: CanvasRenderingContext2D, layer: StickerLay
     const cy = layer.y + layer.height / 2;
     ctx.translate(cx, cy);
     ctx.rotate(((layer.rotation ?? 0) * Math.PI) / 180);
+    if (layer.flipX) ctx.scale(-1, 1);
     ctx.drawImage(img, -layer.width / 2, -layer.height / 2, layer.width, layer.height);
     ctx.restore();
   } catch {

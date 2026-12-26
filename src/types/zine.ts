@@ -81,6 +81,10 @@ export interface StickerLayer extends BaseLayer {
   stickerId: string;
   assetUrl: string;
   format: "png" | "svg";
+  /** Horizontal mirror flip (V0.3.0, optional for V0.1/V0.2 compatibility) */
+  flipX?: boolean;
+  /** Distinguishes replaceable user primary full-screen overlay from explicit extra overlays (V0.3.0) */
+  fullscreenRole?: "primary" | "extra";
 }
 
 export interface TextLayer extends BaseLayer {
@@ -247,6 +251,29 @@ export interface TemplateSpec {
   logicalWidth: number;
   logicalHeight: number;
   pages: TemplatePageSpec[];
+}
+
+/** Ephemeral UI-only trial state for normal stickers (never persisted or exported) */
+export interface NormalStickerDraft {
+  draftToken: number;
+  stickerId: string;
+  name: string;
+  assetUrl: string;
+  format: "png" | "svg";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
+  flipX?: boolean;
+}
+
+/** Ephemeral UI-only preview state for full-screen sticker switching/removal/stacking */
+export interface FullscreenStickerDraft {
+  mode: "replace" | "remove" | "stack";
+  sticker: StickerMeta | null;
+  targetLayerId: string | null;
 }
 
 /** Independent, reusable single-page template (V0.2.0) */

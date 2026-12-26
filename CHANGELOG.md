@@ -2,6 +2,12 @@
 
 All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
 
+## [0.3.0] - Unreleased
+
+> 编辑交互与创作体验优化（开发进行中，待全量验收完成后更新正式发布日期与验证结果）。
+
+---
+
 ## [0.2.0] - 2026-12-11 ~ 2026-12-26
 
 ### Added (2026-12-26 · Sticker Library Update)
