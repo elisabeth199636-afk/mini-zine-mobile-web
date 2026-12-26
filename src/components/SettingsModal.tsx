@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { X, HardDrive, ShieldCheck, AlertTriangle, Info } from "lucide-react";
 import { estimateStorageUsage } from "../storage/db";
+import { BACKGROUND_TEXTURES, STICKERS_CATALOG } from "../features/zine/assetsCatalog";
 
 interface SettingsModalProps {
   zineCount: number;
@@ -129,14 +130,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
               <span>素材授权与当前版本说明</span>
             </div>
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>
-              • <strong>贴纸素材（37 个）：</strong>包含像素、霓虹线条、官方邮票/标签 PNG、数字徽章与自适应满屏点阵装饰。
+              • <strong>贴纸素材（{STICKERS_CATALOG.length} 个）：</strong>分为「普通贴纸」（{STICKERS_CATALOG.filter((s) => s.category === "normal").length} 个，独立装饰元素）与「全屏贴纸」（{STICKERS_CATALOG.filter((s) => s.category === "fullscreen").length} 个，整页装饰覆盖），列表使用缩略图按需加载，编辑与导出使用原始高清素材。
+              <br />
+              • <strong>背景底纹材质（{BACKGROUND_TEXTURES.length} 款）：</strong>整页真实纸张纹理（等比 Cover 覆盖，不平铺不拉伸），配合纯色与程序化网点/方格底纹。
               <br />
               • <strong>LUT 滤镜（6 款）：</strong>来自 DAEDAL Free LUT Packs（33-point .cube，Rec.709），授权协议为{" "}
               <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>。
               <br />
               • <strong>依赖库：</strong>React、Konva.js（MIT）、JSZip（MIT / GPLv3）、Lucide Icons（ISC）。
               <br />
-              • <strong>V0.2.0 当前边界：</strong>已支持自由增减页数、页面复制/删除/拖拽排序及三种画幅独立单页模板库；暂不包含整页真实纸张材质、AI 静态主体抠图、PDF 导出与云端同步。
+              • <strong>V0.2.0 当前边界：</strong>已支持自由增减页数、页面复制/删除/拖拽排序、三种画幅独立单页模板库、全屏装饰锁定穿透与精细裁切；暂不包含 AI 静态主体抠图、PDF 导出与云端同步。
             </div>
           </div>
         </div>

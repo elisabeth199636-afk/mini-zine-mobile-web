@@ -34,6 +34,7 @@ import {
   drawFullscreenPatternToContext,
   isFullscreenPatternSticker,
 } from "../zine/fullscreenPattern";
+import { isFullscreenStickerId } from "../zine/assetsCatalog";
 import {
   clampPhotoTransform,
   DEFAULT_PHOTO_TRANSFORM,
@@ -593,7 +594,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
   const keepRatio =
     (selectedLayer?.type === "sticker" &&
-      !isFullscreenPatternSticker(selectedLayer.stickerId)) ||
+      !isFullscreenStickerId(selectedLayer.stickerId)) ||
     (selectedLayer?.type === "decor" && selectedLayer.shape === "svg");
 
   const STAGE_PAD = 42;

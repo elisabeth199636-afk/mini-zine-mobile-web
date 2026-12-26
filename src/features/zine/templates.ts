@@ -7,12 +7,14 @@ import type {
   BackgroundConfig,
   PageTemplate,
   PhotoSlotLayer,
+  StickerLayer,
   TemplateSpec,
   Zine,
   ZineLayer,
   ZinePage,
 } from "../../types/zine";
 import { generateId, resolvePublicAssetUrl } from "./photoAssets";
+import { isFullscreenStickerId } from "./assetsCatalog";
 
 const TEMPLATE_URLS: Record<AspectRatio, string> = {
   "4:3": "/assets/templates/landscape_4x3.json",
@@ -309,13 +311,17 @@ export function applyTemplateToPage(
     );
   } else {
     // Instantiate template layers with fresh IDs and origin: "template".
-    // Template photo frames default to locked so dragging edits photo composition without moving the frame.
+    // Template photo frames and template full-screen overlays default to locked.
     const instantiated: ZineLayer[] = targetTemplate.layers.map((specLayer) => ({
       ...(structuredClone(specLayer) as Omit<ZineLayer, "id">),
       id: generateId("lyr"),
       origin: "template",
       modifiedByUser: false,
       ...(specLayer.type === "photoSlot" ? { locked: true } : {}),
+      ...(specLayer.type === "sticker" &&
+      isFullscreenStickerId((specLayer as Omit<StickerLayer, "id">).stickerId)
+        ? { locked: true }
+        : {}),
     })) as ZineLayer[];
 
     // Map existing filled photos in stable order into new template photo slots

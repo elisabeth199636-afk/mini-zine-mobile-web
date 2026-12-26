@@ -150,12 +150,12 @@ export interface AssetRecord {
   license?: string;
 }
 
-export type StickerCategory = "all" | "pixel" | "neon" | "label" | "badge" | "deco";
+export type StickerCategory = "normal" | "fullscreen";
 
 export interface StickerMeta {
   id: string;
   name: string;
-  category: Exclude<StickerCategory, "all">;
+  category: StickerCategory;
   file: string;
   thumbnail: string;
   format: "png" | "svg";
@@ -163,6 +163,7 @@ export interface StickerMeta {
   height: number;
   version: string;
   license: string;
+  sha256?: string;
 }
 
 export interface FilterMeta {

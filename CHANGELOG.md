@@ -2,9 +2,21 @@
 
 All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
 
-## [0.2.0] - 2026-12-11
+## [0.2.0] - 2026-12-11 ~ 2026-12-26
 
-### Added
+### Added (2026-12-26 · Sticker Library Update)
+- **Sticker Library Expansion (+28 New Stickers, 65 Total)**: Imported 28 transparent RGBA PNG stickers (8 hand-drawn illustrations, 5 denim/woven fabric stamps, 5 vintage objects/toys, 10 decorative buttons) with lossless original quality, verified zero duplicates via SHA-256 & visual audit, and preserved all 37 existing stickers and legacy IDs/paths.
+- **Unified Sticker Index & Naming (`stickersIndex.json` / `manifest.json`)**: Consolidated all 65 stickers into a single typed JSON index with exact natural pixel dimensions, unified `stk_<slug>.png` naming for new assets, and `sha256` content digests for future deduplication.
+- **Two-Tier Primary Sticker Categories**: Simplified sticker library tabs to two top-level categories only — **普通贴纸 (62)** (standalone movable/scalable/rotatable elements) and **全屏贴纸 (3)** (full-page decorative overlays) — removing nested/fragmented theme tabs.
+- **Thumbnail & On-Demand Loading Optimization (`StickerLibraryPanel.tsx`)**: Generated 55 transparent `160px` WebP thumbnails (`public/assets/stickers/thumbs/*.webp`), reducing total PNG sticker list payload from `7,259.9 KB` (`7.09 MB`) to `375.9 KB` (**94.8% reduction**; new 28 stickers reduced by **96.3%**, `5,604.8 KB` → `207.2 KB`). Paired with `IntersectionObserver` (`rootMargin: 160px`) + `loading="lazy"` + `decoding="async"` so off-screen thumbnails and full-resolution original PNGs load strictly on demand while canvas editing and 2× high-res export continue using original full-resolution assets.
+- **Lock & Editability Distinction**: Enforced default lock + click-through for template-instantiated/legacy full-screen decorative stickers (`origin !== "user"`), while keeping all user-added stickers (both normal and full-screen) immediately unlocked and editable with one-click Lock/Unlock toggles in Inspector and Layers panel.
+- **Aspect-Ratio Safe Placement**: Preserved exact natural pixel aspect ratio for all stickers when added to the canvas and capped initial placement size for small raster items (e.g., buttons) to avoid excessive upscaling.
+
+### Added (2026-12-18 · Background Textures & Templates Grid)
+- **6 Whole-Page Paper Background Textures (`bg_tex_01`–`bg_tex_06`)**: Added 6 high-res (`2048×2048`) whole-page paper textures (`粗纹棉纸`, `浅米再生纸`, `原色牛皮纸`, `橄榄绿折痕纸`, `轻褶牛皮纸`, `柔光羊皮纸`) rendered with proportional Cover-fit crop (no tiling, no stretching) across Konva canvas and 2× export, with apply-to-all pages support.
+- **Background Panel & Templates Tray Polish**: Deduplicated solid background swatches into a unified 5×2 color grid + inline color picker; upgraded `TemplatesBar` below the canvas to a collapsible Apple Studio multi-column vertically scrollable grid with `ResizeObserver`-driven auto-fit zoom.
+
+### Added (2026-12-11 · Core V0.2.0)
 - **Template Layer Click-Through & Photo Frame Separation**:
   - Full-screen decorative pattern overlays (`deco_polka_vivid`, `deco_dots_stars_*`) now default to locked (`listening={false}`), staying visually above photos while passing clicks, drags, wheel zoom, and double-clicks directly through to the photo frame underneath.
   - Template photo frames default to locked layout (`X / Y / W / H / Rotation` protected); dragging or scrolling on a filled photo edits internal composition (`offsetX / offsetY / scale / rotation`) with rotation-aware Cover-fit clamping (`photoTransformMath.ts`) to prevent white gaps.

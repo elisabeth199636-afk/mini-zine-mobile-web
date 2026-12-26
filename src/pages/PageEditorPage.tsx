@@ -36,6 +36,7 @@ import type {
   PageTemplate,
   PhotoSlotLayer,
   PhotoTransform,
+  StickerCategory,
   StickerLayer,
   StickerMeta,
   TextLayer,
@@ -49,9 +50,8 @@ import {
   BACKGROUND_TEXTURES,
   FILTERS_CATALOG,
   FONT_OPTIONS,
+  isFullscreenStickerId,
   MASTERGO_BG_SWATCHES,
-  STICKERS_CATALOG,
-  STICKER_CATEGORIES,
 } from "../features/zine/assetsCatalog";
 import { generateId, isSupportedImageFile, resolvePublicAssetUrl } from "../features/zine/photoAssets";
 import { analyzeTemplateSwitch, applyTemplateToPage } from "../features/zine/templates";
@@ -64,10 +64,10 @@ import {
   DEFAULT_PHOTO_TRANSFORM,
   isLayerEffectivelyLocked,
 } from "../features/editor/photoTransformMath";
-import { isFullscreenPatternSticker } from "../features/zine/fullscreenPattern";
 import { Modal } from "../components/Modal";
 import { TemplatesBar } from "../components/TemplatesBar";
 import { PagesBar } from "../components/PagesBar";
+import { StickerLibraryPanel } from "../components/StickerLibraryPanel";
 
 type LeftToolTab = "photo" | "filter" | "sticker" | "background" | "text";
 
@@ -122,7 +122,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
 
   const [toolTab, setToolTab] = useState<LeftToolTab>("photo");
-  const [stickerCat, setStickerCat] = useState<string>("all");
+  const [stickerCat, setStickerCat] = useState<StickerCategory>("normal");
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [photoEditMode, setPhotoEditMode] = useState<"content" | "frame">("content");
   const [fineCropSlotId, setFineCropSlotId] = useState<string | null>(null);
@@ -647,13 +647,24 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     }
   };
 
-  const handleAddSticker = (meta: StickerMeta) => {
-    const maxZ = activePage.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
-    const isFullscreenDeco = meta.category === "deco";
-    const targetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
-    const scale = targetMax / Math.max(meta.width, meta.height);
-    const w = isFullscreenDeco ? spec.logicalWidth : Math.max(48, Math.round(meta.width * scale));
-    const h = isFullscreenDeco ? spec.logicalHeight : Math.max(48, Math.round(meta.height * scale));
+  const handleAddSticker = useCallback((meta: StickerMeta) => {
+    const current = pageRef.current;
+    const maxZ = current.layers.reduce((m, l) => Math.max(m, l.zIndex), 20);
+    const isFullscreenSticker = meta.category === "fullscreen";
+    const baseTargetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
+    const naturalMax = Math.max(1, meta.width, meta.height);
+    // Keep small raster stickers (e.g. buttons) crisp without excessive upscaling, while preserving exact aspect ratio
+    const targetMax =
+      meta.format === "svg"
+        ? baseTargetMax
+        : Math.min(baseTargetMax, Math.max(116, Math.round(naturalMax * 1.35)));
+    const scale = targetMax / naturalMax;
+    const w = isFullscreenSticker
+      ? spec.logicalWidth
+      : Math.max(24, Math.round(meta.width * scale));
+    const h = isFullscreenSticker
+      ? spec.logicalHeight
+      : Math.max(24, Math.round(meta.height * scale));
     const newId = generateId("lyr");
     const newSticker: StickerLayer = {
       id: newId,
@@ -662,14 +673,15 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       stickerId: meta.id,
       assetUrl: meta.file,
       format: meta.format,
-      x: isFullscreenDeco ? 0 : Math.round((spec.logicalWidth - w) / 2),
-      y: isFullscreenDeco ? 0 : Math.round((spec.logicalHeight - h) / 2),
+      x: isFullscreenSticker ? 0 : Math.round((spec.logicalWidth - w) / 2),
+      y: isFullscreenSticker ? 0 : Math.round((spec.logicalHeight - h) / 2),
       width: w,
       height: h,
       rotation: 0,
-      opacity: isFullscreenDeco ? 0.92 : 1,
+      opacity: isFullscreenSticker ? 0.92 : 1,
       zIndex: maxZ + 1,
-      locked: isFullscreenDeco ? true : false,
+      // User-added stickers (both normal and full-screen) stay immediately editable; template full-screen overlays remain locked/click-through
+      locked: false,
       origin: "user",
       modifiedByUser: true,
     };
@@ -677,9 +689,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       ...cur,
       layers: [...cur.layers, newSticker],
     }));
-    // Full-screen decorative overlays default to locked/click-through so photos underneath stay immediately editable
-    setSelectedLayerId(isFullscreenDeco ? null : newId);
-  };
+    setSelectedLayerId(newId);
+  }, [spec.logicalWidth, spec.logicalHeight, applyPageChange]);
 
   const handleAddText = (preset?: {
     content: string;
@@ -751,11 +762,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     const reindexed = swapped.map((l, i) => ({ ...l, zIndex: (i + 1) * 10 }));
     applyPageChange((cur) => ({ ...cur, layers: reindexed }));
   };
-
-  const filteredStickers = useMemo(() => {
-    if (stickerCat === "all") return STICKERS_CATALOG;
-    return STICKERS_CATALOG.filter((s) => s.category === stickerCat);
-  }, [stickerCat]);
 
   const sortedLayersTopFirst = useMemo(
     () => [...activePage.layers].sort((a, b) => b.zIndex - a.zIndex),
@@ -1154,81 +1160,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             )}
 
             {toolTab === "sticker" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  贴纸素材库（点击添加，支持重复添加）
-                </div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                  {STICKER_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      className={`btn btn-sm ${stickerCat === cat.id ? "btn-primary" : ""}`}
-                      onClick={() => setStickerCat(cat.id)}
-                      style={{ height: 24, padding: "0 8px", fontSize: 11 }}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-                  {filteredStickers.map((stk) => (
-                    <button
-                      key={stk.id}
-                      type="button"
-                      onClick={() => handleAddSticker(stk)}
-                      style={{
-                        minWidth: 0,
-                        width: "100%",
-                        overflow: "hidden",
-                        padding: 8,
-                        borderRadius: "var(--radius-sm)",
-                        background: "var(--bg-elevated)",
-                        border: "1px solid var(--border-subtle)",
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: 6,
-                      }}
-                      title={`点击添加：${stk.name}`}
-                    >
-                      <div
-                        className="checkerboard-bg"
-                        style={{
-                          width: "100%",
-                          height: 68,
-                          borderRadius: 4,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          padding: 6,
-                        }}
-                      >
-                        <img
-                          src={resolvePublicAssetUrl(stk.thumbnail)}
-                          alt={stk.name}
-                          loading="lazy"
-                          style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
-                        />
-                      </div>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: "var(--text-secondary)",
-                          width: "100%",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          textAlign: "center",
-                        }}
-                      >
-                        {stk.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <StickerLibraryPanel
+                activeCategory={stickerCat}
+                onCategoryChange={setStickerCat}
+                onAddSticker={handleAddSticker}
+              />
             )}
 
             {toolTab === "background" && (
@@ -1857,7 +1793,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   const locked = isLayerEffectivelyLocked(selectedLayer);
                   const isFullscreenSticker =
                     selectedLayer.type === "sticker" &&
-                    isFullscreenPatternSticker(selectedLayer.stickerId);
+                    isFullscreenStickerId(selectedLayer.stickerId);
                   if (!locked && !isFullscreenSticker && selectedLayer.type !== "photoSlot") {
                     return null;
                   }
@@ -1883,9 +1819,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             : selectedLayer.type === "photoSlot"
                               ? "照片容器已锁定（仅调构图）"
                               : "图层已锁定"
-                          : selectedLayer.type === "photoSlot"
-                            ? "照片容器已解锁"
-                            : "图层可自由编辑"}
+                          : isFullscreenSticker
+                            ? "全屏贴纸可编辑（可锁定穿透）"
+                            : selectedLayer.type === "photoSlot"
+                              ? "照片容器已解锁"
+                              : "图层可自由编辑"}
                       </span>
                       <button
                         type="button"

@@ -1,16 +1,17 @@
 import type { PhotoTransform, ZineLayer } from "../../types/zine";
 import { computeCoverFitScale } from "../export/pageRenderer";
-import { isFullscreenPatternSticker } from "../zine/fullscreenPattern";
+import { isFullscreenStickerId } from "../zine/assetsCatalog";
 
 /**
  * Resolve effective lock state with V0.1/V0.2 backwards compatibility:
- * - Full-screen decorative pattern overlays default to locked (click-through).
+ * - Template/legacy full-screen decorative overlays default to locked (click-through).
+ * - User-added stickers (both normal and full-screen) default to unlocked & editable.
  * - Template/legacy photo frames default to locked (composition-only editing).
- * - User-added stickers, text, and freeform blank-page frames default to unlocked.
+ * - User-added text and freeform blank-page frames default to unlocked.
  */
 export function isLayerEffectivelyLocked(layer: ZineLayer): boolean {
-  if (layer.type === "sticker" && isFullscreenPatternSticker(layer.stickerId)) {
-    return layer.locked ?? true;
+  if (layer.type === "sticker" && isFullscreenStickerId(layer.stickerId)) {
+    return layer.locked ?? layer.origin !== "user";
   }
   if (layer.type === "photoSlot") {
     return layer.locked ?? layer.origin !== "user";
