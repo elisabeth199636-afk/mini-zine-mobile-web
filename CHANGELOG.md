@@ -2,6 +2,36 @@
 
 All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
 
+## [0.4.1] - 2026-12-29
+
+### Added
+- **Template Color Palette & Active Thumbnail Sync (`TemplatesBar.tsx`, `PaperPanel.tsx`)**:
+  - Added a pinned, always-visible **「模板配色」** section directly below the independently scrollable template thumbnails grid in the left **模板** panel (10 preset swatches, custom color picker, current mode/hex pill, and quick reset to template default), staying unobstructed on `1280×720` MacBook viewports without scrolling.
+  - Dynamically adapted the currently active template's thumbnail by reusing `renderPageThumbnailDataUrl` with bounded in-memory caching so it reflects the page's real-time solid color or paper material without generating per-color static template assets or mutating template IDs/structures.
+  - Changing template color updates only `page.background` (with Undo/Redo support and burst-merged color-picker history), leaving photos, fine-crop transforms, stickers, and text completely untouched while keeping existing custom-background preservation on template switches.
+- **Refactored Paper (`纸张`) Module (`PaperPanel.tsx`, `PageEditorPage.tsx`, `App.tsx`)**:
+  - Renamed the left primary tab from **背景** to **纸张** (`模板 / 照片 / 贴纸 / 文字 / 纸张 / 滤镜`) and updated the locked bottom row in Layers to **页面纸张（锁定底层）** with an explicit type badge (`纯色` / `材质` / `底纹`).
+  - Separated Paper controls into **纯色** (sharing `SolidColorPalette` and the exact same underlying `page.background` attribute with **模板配色** for 100% real-time sync) and **材质** (6 whole-page Cover-fit paper textures + 3 procedural patterns, explicitly distinguished from foreground full-screen stickers), plus an active Paper status card and inline confirmation feedback on **将当前纸张应用到整本 N 页**.
+  - Added explicit mutual-exclusion cues and non-silent switch feedback banners with one-click Undo (**恢复材质** / **恢复纯色**) whenever switching between solid color and paper material/pattern in either **模板配色** or **纸张**.
+- **5-Step Lightweight Contextual Guidance (`TemplatesBar.tsx`, `PageEditorPage.tsx`)**:
+  - Selecting a template now keeps focus on the **模板** panel so users can optionally adjust template color right away while offering a prominent, non-blocking **下一步：拍照 / 导入照片** shortcut (alongside canvas empty-slot direct add and Photo-tab decoration/paper shortcuts).
+
+### Fixed
+- **Stale Autosave Overwrite Race (`PageEditorPage.tsx`)**: Guarded `persistPageDraft` with a monotonic `pageRevisionRef` so an in-flight IndexedDB autosave callback can never overwrite newer user edits (such as rapid template/color switches right around the 450ms debounce window).
+- **Template Background Customization Detection (`templates.ts`)**: Extended `isUserCustomizedBackground` to explicitly compare `textureUrl` against `defaultTextureUrl`.
+- **PRD Documentation Alignment (`PRD.md`, `README.md`)**: Corrected the outdated V0.4.0 summary phrasing regarding full-screen overlay click-through to match the actual pattern-level hit detection behavior (clicking visible dots/stars selects the overlay; clicking transparent gaps selects the photo; locking enables full click-through).
+
+### Verified
+- `npm run build` (`tsc -b && vite build`) and `GITHUB_PAGES=true npm run build`: **0 errors**.
+- Chrome E2E & Regression suite (0 console errors/warnings):
+  - `1280×720` & `1440×745` MacBook layouts (`docScrollH === viewportH`, template list scrolls independently while「模板配色」stays 100% visible below without scrolling).
+  - Live canvas & active template thumbnail sync across presets, custom hex (`#10B981`), and paper textures (`bg_tex_04` `橄榄绿折痕纸`), leaving non-active template thumbnails unchanged.
+  - Real-time state sync between **模板配色** and **纸张 · 纯色**, explicit mutual-exclusion notices, non-silent switch banner with 1-click **恢复材质** / **恢复纯色**, Undo/Redo, apply-to-all pages, and 100% preservation of photos, 1.5× crop scale, stickers, and text layers.
+  - Preview modal & 2× high-res PNG export (`2400×1800`) exact pixel parity (`#10B981` `[16, 185, 129, 255]` and `bg_tex_04` olive paper texture) and full IndexedDB persistence across reload.
+  - Multi-aspect verification (`4:3`, `1:1`, `3:4`), V0.4.0 sticker search/favorites/photo-only overlay regression, and V0.1.0 legacy zine (`schemaVersion: 1`) lossless compatibility across color & paper switches.
+
+---
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

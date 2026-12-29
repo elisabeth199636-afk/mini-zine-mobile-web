@@ -54,7 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
                 自由画册与单页模板创意影像工作台（纯本地运行，无需注册登录）
               </div>
             </div>
-            <span className="badge-pill accent">v0.4.0</span>
+            <span className="badge-pill accent">v0.4.1</span>
           </div>
 
           {/* Local Storage */}
@@ -132,14 +132,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.65 }}>
               • <strong>贴纸素材（{STICKERS_CATALOG.length} 个）：</strong>分为「普通贴纸」（{STICKERS_CATALOG.filter((s) => s.category === "normal").length} 个，独立装饰元素）与「全屏贴纸」（{STICKERS_CATALOG.filter((s) => s.category === "fullscreen").length} 个，整页装饰覆盖），列表使用缩略图按需加载，编辑与导出使用原始高清素材。
               <br />
-              • <strong>背景底纹材质（{BACKGROUND_TEXTURES.length} 款）：</strong>整页真实纸张纹理（等比 Cover 覆盖，不平铺不拉伸），配合纯色与程序化网点/方格底纹。
+              • <strong>页面纸张与材质（{BACKGROUND_TEXTURES.length} 款）：</strong>左侧「纸张（Paper）」模块区分纯色底色（与「模板配色」实时同步）与整页真实纸张材质（等比 Cover 覆盖，不平铺不拉伸）及程序化网点/方格底纹。
               <br />
               • <strong>LUT 滤镜（6 款）：</strong>来自 DAEDAL Free LUT Packs（33-point .cube，Rec.709），授权协议为{" "}
               <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>。
               <br />
               • <strong>依赖库：</strong>React、Konva.js（MIT）、JSZip（MIT / GPLv3）、Lucide Icons（ISC）。
               <br />
-              • <strong>V0.4.0 当前边界：</strong>已支持自由增减页数、三种画幅独立单页模板库、全屏贴纸覆盖范围切换（整页覆盖 / 仅覆盖照片联合蒙版）、贴纸素材库中英文/标签实时搜索、跨画册全局最近使用与收藏、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、左侧统一六入口面板、上下文引导与照片精细裁切；暂不包含用户自定义贴纸上传、AI 抠图/搜索、PDF 导出与云端同步。
+              • <strong>V0.4.1 当前边界：</strong>已支持自由增减页数、三种画幅独立单页模板库、模板面板内嵌「模板配色」与当前模板缩略图实时配色适配、左侧「纸张（Paper）」纯色/材质分区与互斥切换提示、全屏贴纸覆盖范围切换（整页覆盖 / 仅覆盖照片联合蒙版，图案级精准命中）、贴纸素材库中英文/标签实时搜索、跨画册全局最近使用与收藏、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、上下文引导与照片精细裁切；暂不包含纸张材质与模板色块独立分层叠加、用户自定义贴纸上传、AI 抠图/搜索、PDF 导出与云端同步。
             </div>
           </div>
         </div>
