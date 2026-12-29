@@ -54,7 +54,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
                 自由画册与单页模板创意影像工作台（纯本地运行，无需注册登录）
               </div>
             </div>
-            <span className="badge-pill accent">v0.3.0</span>
+            <span className="badge-pill accent">v0.4.0</span>
           </div>
 
           {/* Local Storage */}
@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
               <br />
               • <strong>依赖库：</strong>React、Konva.js（MIT）、JSZip（MIT / GPLv3）、Lucide Icons（ISC）。
               <br />
-              • <strong>V0.3.0 当前边界：</strong>已支持自由增减页数、三种画幅独立单页模板库、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、左侧统一六入口面板、上下文引导与照片精细裁切；暂不包含 AI 静态主体抠图、PDF 导出与云端同步。
+              • <strong>V0.4.0 当前边界：</strong>已支持自由增减页数、三种画幅独立单页模板库、全屏贴纸覆盖范围切换（整页覆盖 / 仅覆盖照片联合蒙版）、贴纸素材库中英文/标签实时搜索、跨画册全局最近使用与收藏、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、左侧统一六入口面板、上下文引导与照片精细裁切；暂不包含用户自定义贴纸上传、AI 抠图/搜索、PDF 导出与云端同步。
             </div>
           </div>
         </div>

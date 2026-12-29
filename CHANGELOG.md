@@ -2,6 +2,30 @@
 
 All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- **Full-Screen Overlay Coverage Scope (`overlayMask.ts`, `ZineCanvas.tsx`, `pageRenderer.ts`, `StickerLibraryPanel.tsx`, `PageEditorPage.tsx`)**:
+  - Added optional `StickerLayer.overlayCoverage?: "page" | "photos"` (historical layers default to `"page"` with zero schema migration).
+  - Added **整页覆盖** / **仅覆盖照片** controls in the left fullscreen trial & active-overlay area, the canvas floating preview/object bar, and the right Object Properties panel (plus a `仅照片` badge in the Layers list).
+  - Implemented unified clockwise Photo Frame union clipping (`appendPhotoSlotsUnionClipPath` + `getVisualRenderOrder`) shared identically across Konva canvas editing, page/overview thumbnails, single/spread flip preview, and 2× PNG/JPG/ZIP export — supporting arbitrary slot position, size, rotation, and rounded corners, keeping patterns continuous across multiple filled photos with zero double-darkening on overlapping slots, zero bleed onto empty placeholders or background, and fixed pattern alignment while panning/zooming/rotating internal photo composition.
+  - Photo-only overlays stay click-through on canvas so photo selection, dragging, and Fine Crop Mode are never blocked; pages with zero filled photos preserve the coverage setting and show「添加照片后生效」; stacked overlays support independent coverage settings; photo replacement, template switching, page duplication, and Undo/Redo all preserve and recalculate coverage cleanly.
+- **Sticker Library Search, Recent Used & Favorites (`StickerLibraryPanel.tsx`, `stickerPreferences.ts`, `assetsCatalog.ts`, `PageEditorPage.tsx`)**:
+  - Upgraded the Sticker Library drawer into a pinned-header, independently scrollable layout (`普通贴纸 / 全屏贴纸` → `搜索贴纸` → `全部 / 最近使用 / 收藏` → scrollable 2-column grid) preserving lazy-loaded 160px WebP thumbnails with zero full-res PNG preloading.
+  - Added real-time local keyword search scoped to the active primary category (matching Chinese/English names, tags, aliases, multi-token AND queries, case-insensitive English, one-click clear, and empty state) combinable with Recent Used and Favorites without interrupting active sticker drafts.
+  - Added global browser-persistent `StickerPreferences` (`mini_zine_sticker_preferences_v1`, shared across all zines without login or canvas Undo pollution): **Recent Used** tracks the latest 30 deduplicated formal uses (normal confirm, drag-drop to canvas, fullscreen confirm/replace/stack; excludes temporary trials, cancels, layer duplicates, and opening historical zines); **Favorites** adds an isolated heart button on each card (hover outline, permanent solid red heart when favorited, click never triggers sticker trial/add, ordered by most recently favorited first, unfavoriting keeps placed canvas stickers intact).
+- **Enriched 65-Sticker Search Metadata (`stickersIndex.json`, `public/assets/stickers/manifest.json`)**:
+  - Added accurate `nameEn`, `tags`, and `aliases` fields across all 65 stickers while preserving all existing IDs, paths, dimensions, thumbnails, and SHA-256 digests verbatim.
+
+### Verified
+- `npm run build` (`tsc -b && vite build`) and `GITHUB_PAGES=true npm run build`: **0 errors**.
+- Chrome E2E & Regression suite (0 console errors/warnings):
+  - Multi-slot 4-grid masking (filled slots masked continuously, empty slots & yellow background 0 bleed), 0-photo「添加照片后生效」hint, click-through photo selection & Fine Crop Mode under photo-only overlay, photo zoom composition invariance, template switch mask recalculation, page duplication & stacked independent coverages, and bit-for-bit identical pixel verification on overlapping 15°-rotated rounded-rect slots at 2× (`2400×1800`) export confirming zero double-darkening.
+  - Chinese/English/case-insensitive/alias/multi-token search, category isolation, draft preservation during search/filter, 30-item Recent Used cap & strict formal-use-only tracking, isolated Heart favorite clicks & cross-zine/reload persistence, and 0 preloaded full-res PNGs in the library list.
+  - V0.3.0 corner-outside rotation (`Shift` 15° snap + 1-step Undo), floating toolbar flip/lock, locked `Delete` & search-input `Backspace` protection, V0.1.0 legacy IndexedDB zine compatibility & multi-overlay preservation, and `1280×720` MacBook layout without outer viewport overflow.
+
+---
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

@@ -1,10 +1,13 @@
-# Mini Zine · PC Web (v0.3.0)
+# Mini Zine · PC Web (v0.4.0)
 
-独立小杂志（Zine）创意影像网页工具 — **V0.3.0 编辑交互与创作体验优化**。
+独立小杂志（Zine）创意影像网页工具 — **V0.4.0 素材管理与装饰能力升级**。
 
 > 详细产品需求见 [PRD.md](./PRD.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
-## 核心特性（V0.3.0）
+## 核心特性（V0.4.0）
+
+- **全屏贴纸覆盖范围（整页 / 仅覆盖照片）**：全屏装饰支持实时切换「整页覆盖」与「仅覆盖照片」；仅覆盖照片模式基于共享 Photo Frame 联合蒙版裁切，多照片保持整页连续分布且重叠不加深，默认点击穿透不阻碍照片构图与精细裁切，画布、缩略图、翻页预览与 2× 导出完全一致。
+- **高效贴纸素材库（搜索 / 最近使用 / 收藏）**：保留普通贴纸 (62) 与全屏贴纸 (3) 两级分类，新增本地中英文/标签/别名实时搜索、全局跨画册持久化最近使用（上限 30 项，仅正式添加计入）与爱心收藏（点击不触发试用、跨画册共享），配合 65 款贴纸标签索引与 WebP 缩略图懒加载独立滚动列表。
 
 - **统一左侧六入口与更大画布**：左侧清晰组织「模板、照片、贴纸、文字、背景、滤镜」6 大入口，单页模板库迁入左侧纵向网格，释放中央画布纵向空间，并提供四阶段轻量非强制上下文创作引导。
 - **贴纸直接旋转与浮动快捷工具栏**：支持贴纸四角外围直接拖拽旋转（旋转光标 + 按住 `Shift` 15° 吸附），选中对象附近提供轻量浮动工具栏（删除、复制、水平翻转、上下移层、锁定/解锁）与安全键盘快捷键。
@@ -28,13 +31,13 @@ npm run build
 
 ## 目录结构
 
-- `PRD.md` / `CHANGELOG.md`：V0.3.0 产品需求文档与版本变更记录
+- `PRD.md` / `CHANGELOG.md`：V0.4.0 产品需求文档与版本变更记录
 - `src/components/`：画幅创建弹窗、Templates 单页模板栏、Pages 页面管理栏、相机工作台、翻页预览、导出与设置说明
 - `src/pages/`：我的画册（My Zines）、画册总览（Zine Overview）、单页编辑器（Page Editor）
-- `src/features/editor/`：基于 Konva.js 的画布编辑组件
+- `src/features/editor/`：基于 Konva.js 的画布编辑组件与共享照片蒙版引擎（`overlayMask.ts`）
 - `src/features/filters/`：WebGL 3D LUT（`.cube`）解析与 GPU 渲染引擎
 - `src/features/zine/`：单页模板拆分与切换保护引擎、素材清单、照片读取与缓存管理
 - `src/features/export/`：统一 Canvas 2× 高清重渲染与单页/多页 ZIP 导出
-- `src/storage/`：IndexedDB 本地工程与原图 Blob 持久化（`SCHEMA_VERSION = 2`，兼容 `v1`）
+- `src/storage/`：IndexedDB 本地工程与原图 Blob 持久化（`SCHEMA_VERSION = 2`，兼容 `v1`）及跨画册全局贴纸偏好持久化（`stickerPreferences.ts`）
 - `public/assets/`：65 个贴纸素材（含 55 张 WebP 缩略图与统一 `manifest.json` 索引）、6 款整页纸张底纹材质、6 款 CC0 LUT 滤镜及三种画幅模板 JSON 配置
 - `docs/references/`：宠物 Zine 成品样板参考
