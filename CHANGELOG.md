@@ -2,6 +2,10 @@
 
 This changelog covers Mini Zine Mobile Web from V0.5.0 onward. Earlier entries record the PC Web baseline.
 
+## Unreleased
+
+- Settings adds a PC Web link with an explicit desktop override so a phone can stay on the PC site after switching. The repositories and browser storage remain independent.
+
 ## [0.5.0] - 2026-12-29 · Public web preview
 
 - Initialized the independent Mobile Web repository from PC Web v0.4.1. Added a manually triggered Pages workflow and isolated browser storage. No desktop sync is needed for these changes.

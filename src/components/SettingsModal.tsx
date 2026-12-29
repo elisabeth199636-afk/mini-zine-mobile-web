@@ -145,6 +145,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
         </div>
 
         <div className="modal-footer">
+          <a className="btn btn-secondary" href="https://elisabeth199636-afk.github.io/mini-zine-web/?view=desktop">打开 PC 网页版</a>
           <button className="btn btn-primary" onClick={onClose}>
             我知道了
           </button>

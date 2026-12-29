@@ -4,6 +4,10 @@
 
 > 详细产品需求见 [PRD.md](./PRD.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
+## 版本访问
+
+打开 [Mini Zine 原分享链接](https://elisabeth199636-afk.github.io/mini-zine-web/)时，手机自动打开[移动版](https://elisabeth199636-afk.github.io/mini-zine-mobile-web/)，电脑继续使用 PC 版。「设置与说明」里可以手动打开另一版本。手机可直接打开 [PC 版专用链接](https://elisabeth199636-afk.github.io/mini-zine-web/?view=desktop)，刷新该链接也会留在 PC 版。两端画册和贴纸偏好仍各自保存在浏览器中。
+
 ## 来源与发布
 
 - 来源为 [Mini Zine PC Web](https://github.com/elisabeth199636-afk/mini-zine-web) 的稳定版 `v0.4.1`，提交为 `7e101c096ae36c63155c32a79130b4660c4f387e`。
