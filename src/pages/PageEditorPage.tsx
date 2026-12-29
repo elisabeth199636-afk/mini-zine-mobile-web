@@ -39,6 +39,7 @@ import type {
   BackgroundConfig,
   FullscreenStickerDraft,
   NormalStickerDraft,
+  OverlayCoverage,
   PageTemplate,
   PhotoSlotLayer,
   PhotoTransform,
@@ -702,6 +703,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           mode: "remove",
           sticker: null,
           targetLayerId: primary.id,
+          coverage: primary.overlayCoverage === "photos" ? "photos" : "page",
         };
         fullscreenDraftRef.current = next;
         setFullscreenDraft(next);
@@ -710,16 +712,54 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       }
 
       const effectiveMode: "replace" | "stack" = mode === "stack" && primary ? "stack" : "replace";
+      const prevDraft = fullscreenDraftRef.current;
+      const inheritedCoverage: OverlayCoverage =
+        effectiveMode === "stack"
+          ? prevDraft?.mode === "stack"
+            ? prevDraft.coverage
+            : "page"
+          : prevDraft && prevDraft.mode !== "remove"
+            ? prevDraft.coverage
+            : primary?.overlayCoverage === "photos"
+              ? "photos"
+              : "page";
       const next: FullscreenStickerDraft = {
         mode: effectiveMode,
         sticker: meta,
         targetLayerId: effectiveMode === "replace" ? (primary?.id ?? null) : null,
+        coverage: inheritedCoverage,
       };
       fullscreenDraftRef.current = next;
       setFullscreenDraft(next);
       setSelectedLayerId(null);
     },
     []
+  );
+
+  const handleChangeFullscreenDraftCoverage = useCallback((coverage: OverlayCoverage) => {
+    setFullscreenDraft((prev) => {
+      if (!prev) return null;
+      const next: FullscreenStickerDraft = { ...prev, coverage };
+      fullscreenDraftRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleChangeLayerCoverage = useCallback(
+    (layerId: string, coverage: OverlayCoverage) => {
+      const target = pageRef.current.layers.find((l) => l.id === layerId);
+      if (!target || target.type !== "sticker" || !isFullscreenStickerId(target.stickerId)) {
+        return;
+      }
+      if (isLayerEffectivelyLocked(target)) {
+        notify("warning", "该装饰图层已锁定，请先解锁后再调整覆盖范围");
+        return;
+      }
+      const curCoverage: OverlayCoverage = target.overlayCoverage === "photos" ? "photos" : "page";
+      if (curCoverage === coverage) return;
+      handleUpdateLayer(layerId, { overlayCoverage: coverage } as Partial<StickerLayer>, true);
+    },
+    [handleUpdateLayer, notify]
   );
 
   const commitFullscreenDraftWithMode = useCallback(
@@ -761,6 +801,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     assetUrl: meta.file,
                     format: meta.format,
                     fullscreenRole: "primary",
+                    overlayCoverage: draft.coverage,
                     modifiedByUser: true,
                   } as StickerLayer)
                 : l
@@ -791,6 +832,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         origin: "user",
         modifiedByUser: true,
         fullscreenRole: mode === "stack" ? "extra" : "primary",
+        overlayCoverage: draft.coverage,
       };
       applyPageChange((cur) => ({
         ...cur,
@@ -1740,7 +1782,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 activeCategory={stickerCat}
                 activeNormalDraft={normalDraft}
                 activeFullscreenDraft={fullscreenDraft}
-                primaryFullscreenStickerId={primaryUserFullscreenLayer?.stickerId ?? null}
+                primaryFullscreenLayer={primaryUserFullscreenLayer}
+                filledPhotoCount={pageGuidance.filledPhotoCount}
                 onCategoryChange={setStickerCat}
                 onSelectNormalSticker={handleSelectNormalSticker}
                 onSelectFullscreenSticker={handleSelectFullscreenSticker}
@@ -1749,6 +1792,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 onConfirmFullscreenDraft={handleConfirmFullscreenDraft}
                 onCancelFullscreenDraft={handleCancelFullscreenDraft}
                 onStackFullscreenDraft={handleStackFullscreenDraft}
+                onChangeFullscreenDraftCoverage={handleChangeFullscreenDraftCoverage}
+                onChangePrimaryFullscreenCoverage={(cov) => {
+                  if (primaryUserFullscreenLayer) {
+                    handleChangeLayerCoverage(primaryUserFullscreenLayer.id, cov);
+                  }
+                }}
+                onSelectLayerById={(layerId) => setSelectedLayerId(layerId)}
               />
             )}
 
@@ -2340,6 +2390,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               onConfirmFullscreenDraft={handleConfirmFullscreenDraft}
               onCancelFullscreenDraft={handleCancelFullscreenDraft}
               onStackFullscreenDraft={handleStackFullscreenDraft}
+              onChangeFullscreenDraftCoverage={handleChangeFullscreenDraftCoverage}
+              onChangeLayerCoverage={handleChangeLayerCoverage}
               onDuplicateLayer={handleDuplicateLayerById}
               onDeleteLayer={(id) => handleDeleteLayerById(id, false)}
               onMoveLayerOrder={moveLayerOrder}
@@ -2454,7 +2506,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                               ? "照片容器已锁定（仅调构图）"
                               : "图层已锁定"
                           : isFullscreenSticker
-                            ? "全屏贴纸可编辑（可锁定穿透）"
+                            ? (selectedLayer as StickerLayer).overlayCoverage === "photos"
+                              ? "仅覆盖照片（默认点击穿透）"
+                              : "全屏贴纸可编辑（可锁定穿透）"
                             : selectedLayer.type === "photoSlot"
                               ? "照片容器已解锁"
                               : "图层可自由编辑"}
@@ -2472,6 +2526,76 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     </div>
                   );
                 })()}
+
+                {/* Fullscreen overlay coverage scope control */}
+                {selectedLayer.type === "sticker" &&
+                  isFullscreenStickerId(selectedLayer.stickerId) && (() => {
+                    const locked = isLayerEffectivelyLocked(selectedLayer);
+                    const curCoverage: OverlayCoverage =
+                      selectedLayer.overlayCoverage === "photos" ? "photos" : "page";
+                    return (
+                      <div
+                        style={{
+                          padding: 10,
+                          borderRadius: "var(--radius-sm)",
+                          background: "var(--bg-elevated)",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 7,
+                          opacity: locked ? 0.65 : 1,
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>覆盖范围</div>
+                        <div className="seg-track" style={{ width: "100%" }}>
+                          <button
+                            type="button"
+                            disabled={locked}
+                            className={`seg-btn ${curCoverage === "page" ? "active" : ""}`}
+                            style={{ flex: 1, height: 26, fontSize: 11 }}
+                            onClick={() => handleChangeLayerCoverage(selectedLayer.id, "page")}
+                          >
+                            整页覆盖
+                          </button>
+                          <button
+                            type="button"
+                            disabled={locked}
+                            className={`seg-btn ${curCoverage === "photos" ? "active" : ""}`}
+                            style={{ flex: 1, height: 26, fontSize: 11 }}
+                            onClick={() => handleChangeLayerCoverage(selectedLayer.id, "photos")}
+                          >
+                            仅覆盖照片
+                          </button>
+                        </div>
+                        {curCoverage === "photos" ? (
+                          pageGuidance.filledPhotoCount === 0 ? (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "var(--warning-text, #b45309)",
+                                lineHeight: 1.45,
+                              }}
+                            >
+                              当前页暂无照片，添加照片后生效（已保留设置）。
+                            </div>
+                          ) : (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: "var(--text-secondary)",
+                                lineHeight: 1.45,
+                              }}
+                            >
+                              仅渲染在当前页 {pageGuidance.filledPhotoCount} 个已填充照片区域内，默认点击穿透不阻碍照片编辑。
+                            </div>
+                          )
+                        ) : (
+                          <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.45 }}>
+                            整页覆盖照片、背景与模板色块。
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                 {/* Coordinates & Size (disabled when frame/layer is locked) */}
                 {(() => {
@@ -2876,6 +3000,23 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                       <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {lyr.name}
                       </span>
+                      {lyr.type === "sticker" &&
+                        isFullscreenStickerId(lyr.stickerId) &&
+                        lyr.overlayCoverage === "photos" && (
+                          <span
+                            style={{
+                              flexShrink: 0,
+                              fontSize: 9.5,
+                              padding: "1px 5px",
+                              borderRadius: 999,
+                              background: "var(--accent-soft)",
+                              color: "var(--accent)",
+                              fontWeight: 600,
+                            }}
+                          >
+                            仅照片
+                          </span>
+                        )}
                     </span>
                     <div style={{ display: "flex", gap: 2 }} onClick={(e) => e.stopPropagation()}>
                       <button

@@ -76,6 +76,8 @@ export interface PhotoSlotLayer extends BaseLayer {
   filterIntensity?: number;
 }
 
+export type OverlayCoverage = "page" | "photos";
+
 export interface StickerLayer extends BaseLayer {
   type: "sticker";
   stickerId: string;
@@ -85,6 +87,8 @@ export interface StickerLayer extends BaseLayer {
   flipX?: boolean;
   /** Distinguishes replaceable user primary full-screen overlay from explicit extra overlays (V0.3.0) */
   fullscreenRole?: "primary" | "extra";
+  /** Coverage scope for full-screen decorative overlays (V0.4.0; undefined defaults to "page") */
+  overlayCoverage?: OverlayCoverage;
 }
 
 export interface TextLayer extends BaseLayer {
@@ -159,6 +163,7 @@ export type StickerCategory = "normal" | "fullscreen";
 export interface StickerMeta {
   id: string;
   name: string;
+  nameEn?: string;
   category: StickerCategory;
   file: string;
   thumbnail: string;
@@ -168,6 +173,8 @@ export interface StickerMeta {
   version: string;
   license: string;
   sha256?: string;
+  tags?: string[];
+  aliases?: string[];
 }
 
 export interface FilterMeta {
@@ -274,6 +281,8 @@ export interface FullscreenStickerDraft {
   mode: "replace" | "remove" | "stack";
   sticker: StickerMeta | null;
   targetLayerId: string | null;
+  /** Previewed coverage scope (V0.4.0) */
+  coverage: OverlayCoverage;
 }
 
 /** Independent, reusable single-page template (V0.2.0) */

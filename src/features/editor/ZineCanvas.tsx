@@ -30,6 +30,7 @@ import type {
   DecorLayer,
   FullscreenStickerDraft,
   NormalStickerDraft,
+  OverlayCoverage,
   PhotoSlotLayer,
   PhotoTransform,
   StickerLayer,
@@ -55,6 +56,13 @@ import {
   DEFAULT_PHOTO_TRANSFORM,
   isLayerEffectivelyLocked,
 } from "./photoTransformMath";
+import {
+  appendPhotoSlotsUnionClipPath,
+  getEffectiveOverlayCoverage,
+  getFilledPhotoSlots,
+  getVisualRenderOrder,
+  isPhotoCoveredFullscreenSticker,
+} from "./overlayMask";
 
 const NORMAL_DRAFT_NODE_ID = "__normal_sticker_draft__";
 
@@ -98,6 +106,8 @@ interface ZineCanvasProps {
   onConfirmFullscreenDraft: () => void;
   onCancelFullscreenDraft: () => void;
   onStackFullscreenDraft?: () => void;
+  onChangeFullscreenDraftCoverage?: (coverage: OverlayCoverage) => void;
+  onChangeLayerCoverage?: (layerId: string, coverage: OverlayCoverage) => void;
   onDuplicateLayer: (layerId: string) => void;
   onDeleteLayer: (layerId: string) => void;
   onMoveLayerOrder: (layerId: string, dir: "up" | "down") => void;
@@ -636,6 +646,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   onConfirmFullscreenDraft,
   onCancelFullscreenDraft,
   onStackFullscreenDraft,
+  onChangeFullscreenDraftCoverage,
+  onChangeLayerCoverage,
   onDuplicateLayer,
   onDeleteLayer,
   onMoveLayerOrder,
@@ -693,6 +705,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             stickerId: fullscreenDraft.sticker!.id,
             assetUrl: fullscreenDraft.sticker!.file,
             format: fullscreenDraft.sticker!.format,
+            overlayCoverage: fullscreenDraft.coverage,
             locked: true, // Non-interactive during ephemeral preview
           } as StickerLayer;
         });
@@ -715,6 +728,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
         locked: true,
         origin: "user",
         fullscreenRole: "primary",
+        overlayCoverage: fullscreenDraft.coverage,
       };
       return [...sortedLayers, previewLayer];
     }
@@ -738,12 +752,23 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
         locked: true,
         origin: "user",
         fullscreenRole: "extra",
+        overlayCoverage: fullscreenDraft.coverage,
       };
       return [...sortedLayers, previewLayer];
     }
 
     return sortedLayers;
   }, [sortedLayers, fullscreenDraft, spec.logicalWidth, spec.logicalHeight]);
+
+  const filledPhotoSlots = useMemo(
+    () => getFilledPhotoSlots(displayLayers),
+    [displayLayers]
+  );
+
+  const renderLayers = useMemo(
+    () => getVisualRenderOrder(displayLayers),
+    [displayLayers]
+  );
 
   const selectedLayer = useMemo(
     () => page.layers.find((l) => l.id === selectedLayerId) ?? null,
@@ -798,6 +823,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
     if (!selectedLayer || editingTextId === selectedLayer.id) return null;
     if (isLayerEffectivelyLocked(selectedLayer)) return null;
+    // Photo-covered full-screen overlays stay click-through on canvas so they never hinder photo editing
+    if (isPhotoCoveredFullscreenSticker(selectedLayer)) return null;
     if (selectedLayer.type === "photoSlot" && selectedLayer.assetId && photoEditMode === "content") {
       return null;
     }
@@ -1116,7 +1143,15 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
         selectedLayer.type === "decor")
     ) {
       const locked = isLayerEffectivelyLocked(selectedLayer);
-      const estW = locked ? 132 : selectedLayer.type === "sticker" ? 234 : 204;
+      const isFullscreenStk =
+        selectedLayer.type === "sticker" && isFullscreenStickerId(selectedLayer.stickerId);
+      const estW = locked
+        ? 132
+        : isFullscreenStk
+          ? 340
+          : selectedLayer.type === "sticker"
+            ? 234
+            : 204;
       const pos = computeClampedFloatingPos(selectedLayer, estW, 38);
       return { kind: "formalLayer" as const, layer: selectedLayer, locked, ...pos };
     }
@@ -1227,14 +1262,14 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           />
         </KonvaLayer>
 
-        {/* Formal Objects Layer (plus in-place fullscreen preview, rendered strictly in zIndex order) */}
+        {/* Formal Objects Layer (plus in-place fullscreen preview, rendered with shared photo-mask ordering) */}
         <KonvaLayer
           clipX={0}
           clipY={0}
           clipWidth={spec.logicalWidth}
           clipHeight={spec.logicalHeight}
         >
-          {displayLayers.map((layer) => {
+          {renderLayers.map((layer) => {
             const isDimmedByFineCrop = Boolean(fineCropSlotId && layer.id !== fineCropSlotId);
             const effectiveLocked = isLayerEffectivelyLocked(layer);
             const liveRot =
@@ -1397,9 +1432,17 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             if (layer.type === "sticker") {
               const stk = layer as StickerLayer;
               const isFullscreenPattern = isFullscreenPatternSticker(stk.stickerId);
+              const isPhotoCovered = isPhotoCoveredFullscreenSticker(stk);
               const locked =
-                effectiveLocked || Boolean(fineCropSlotId) || Boolean(normalDraft);
+                effectiveLocked ||
+                isPhotoCovered ||
+                Boolean(fineCropSlotId) ||
+                Boolean(normalDraft);
               const visOpacity = isDimmedByFineCrop ? stk.opacity * 0.25 : stk.opacity;
+
+              if (isPhotoCovered && filledPhotoSlots.length === 0) {
+                return null;
+              }
 
               const commonProps = {
                 x: stk.x,
@@ -1449,16 +1492,31 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   );
                 },
               };
-              if (isFullscreenPattern) {
+
+              const stickerNode = isFullscreenPattern ? (
+                <FullscreenPatternNode
+                  key={stk.id}
+                  stickerId={stk.stickerId}
+                  {...commonProps}
+                />
+              ) : (
+                <StaticUrlImageNode key={stk.id} url={stk.assetUrl} {...commonProps} />
+              );
+
+              if (isPhotoCovered) {
                 return (
-                  <FullscreenPatternNode
+                  <Group
                     key={stk.id}
-                    stickerId={stk.stickerId}
-                    {...commonProps}
-                  />
+                    x={0}
+                    y={0}
+                    listening={false}
+                    clipFunc={(ctx) => appendPhotoSlotsUnionClipPath(ctx, filledPhotoSlots)}
+                  >
+                    {stickerNode}
+                  </Group>
                 );
               }
-              return <StaticUrlImageNode key={stk.id} url={stk.assetUrl} {...commonProps} />;
+              return stickerNode;
             }
 
             if (layer.type === "text") {
@@ -1861,6 +1919,36 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                     ? `叠加预览 · ${fullscreenDraft.sticker?.name ?? ""}`
                     : `全屏预览 · ${fullscreenDraft.sticker?.name ?? ""}`}
               </span>
+              {fullscreenDraft.mode !== "remove" && onChangeFullscreenDraftCoverage && (
+                <div className="seg-track" style={{ height: 26, padding: 2 }}>
+                  <button
+                    type="button"
+                    className={`seg-btn ${fullscreenDraft.coverage === "page" ? "active" : ""}`}
+                    style={{ height: 22, padding: "0 7px", fontSize: 11 }}
+                    onClick={() => onChangeFullscreenDraftCoverage("page")}
+                  >
+                    整页
+                  </button>
+                  <button
+                    type="button"
+                    className={`seg-btn ${fullscreenDraft.coverage === "photos" ? "active" : ""}`}
+                    style={{ height: 22, padding: "0 7px", fontSize: 11 }}
+                    onClick={() => onChangeFullscreenDraftCoverage("photos")}
+                  >
+                    仅照片
+                  </button>
+                </div>
+              )}
+              {fullscreenDraft.mode !== "remove" &&
+                fullscreenDraft.coverage === "photos" &&
+                filledPhotoSlots.length === 0 && (
+                  <span
+                    className="badge badge-warning"
+                    style={{ height: 24, fontSize: 10.5, padding: "0 7px" }}
+                  >
+                    添加照片后生效
+                  </span>
+                )}
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -1919,6 +2007,50 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 </>
               ) : (
                 <>
+                  {floatingToolbar.layer.type === "sticker" &&
+                    isFullscreenStickerId((floatingToolbar.layer as StickerLayer).stickerId) &&
+                    onChangeLayerCoverage && (
+                      <>
+                        <div className="seg-track" style={{ height: 24, padding: 2 }}>
+                          <button
+                            type="button"
+                            className={`seg-btn ${
+                              getEffectiveOverlayCoverage(floatingToolbar.layer as StickerLayer) ===
+                              "page"
+                                ? "active"
+                                : ""
+                            }`}
+                            style={{ height: 20, padding: "0 7px", fontSize: 11 }}
+                            onClick={() => onChangeLayerCoverage(floatingToolbar.layer.id, "page")}
+                          >
+                            整页
+                          </button>
+                          <button
+                            type="button"
+                            className={`seg-btn ${
+                              getEffectiveOverlayCoverage(floatingToolbar.layer as StickerLayer) ===
+                              "photos"
+                                ? "active"
+                                : ""
+                            }`}
+                            style={{ height: 20, padding: "0 7px", fontSize: 11 }}
+                            onClick={() =>
+                              onChangeLayerCoverage(floatingToolbar.layer.id, "photos")
+                            }
+                          >
+                            仅照片
+                          </button>
+                        </div>
+                        <span
+                          style={{
+                            width: 1,
+                            height: 16,
+                            background: "var(--border-hairline)",
+                            margin: "0 2px",
+                          }}
+                        />
+                      </>
+                    )}
                   <button
                     type="button"
                     className="btn btn-ghost btn-icon-sm"

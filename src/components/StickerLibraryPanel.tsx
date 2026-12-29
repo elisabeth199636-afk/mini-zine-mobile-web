@@ -3,7 +3,9 @@ import { Ban, Check, Layers, Plus, X } from "lucide-react";
 import type {
   FullscreenStickerDraft,
   NormalStickerDraft,
+  OverlayCoverage,
   StickerCategory,
+  StickerLayer,
   StickerMeta,
 } from "../types/zine";
 import { STICKERS_CATALOG, STICKER_CATEGORIES } from "../features/zine/assetsCatalog";
@@ -171,7 +173,8 @@ interface StickerLibraryPanelProps {
   activeCategory: StickerCategory;
   activeNormalDraft: NormalStickerDraft | null;
   activeFullscreenDraft: FullscreenStickerDraft | null;
-  primaryFullscreenStickerId: string | null;
+  primaryFullscreenLayer: StickerLayer | null;
+  filledPhotoCount: number;
   onCategoryChange: (category: StickerCategory) => void;
   onSelectNormalSticker: (meta: StickerMeta) => void;
   onSelectFullscreenSticker: (meta: StickerMeta | null, mode?: "replace" | "stack") => void;
@@ -180,6 +183,9 @@ interface StickerLibraryPanelProps {
   onConfirmFullscreenDraft: () => void;
   onCancelFullscreenDraft: () => void;
   onStackFullscreenDraft: () => void;
+  onChangeFullscreenDraftCoverage: (coverage: OverlayCoverage) => void;
+  onChangePrimaryFullscreenCoverage: (coverage: OverlayCoverage) => void;
+  onSelectLayerById: (layerId: string) => void;
 }
 
 export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
@@ -187,7 +193,8 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
     activeCategory,
     activeNormalDraft,
     activeFullscreenDraft,
-    primaryFullscreenStickerId,
+    primaryFullscreenLayer,
+    filledPhotoCount,
     onCategoryChange,
     onSelectNormalSticker,
     onSelectFullscreenSticker,
@@ -196,7 +203,13 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
     onConfirmFullscreenDraft,
     onCancelFullscreenDraft,
     onStackFullscreenDraft,
+    onChangeFullscreenDraftCoverage,
+    onChangePrimaryFullscreenCoverage,
+    onSelectLayerById,
   }) => {
+    const primaryFullscreenStickerId = primaryFullscreenLayer?.stickerId ?? null;
+    const primaryCoverage: OverlayCoverage =
+      primaryFullscreenLayer?.overlayCoverage === "photos" ? "photos" : "page";
     const [stackMode, setStackMode] = useState<boolean>(false);
 
     // Exit stack mode when leaving fullscreen tab or after confirming/canceling
@@ -313,6 +326,36 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                   ? `预览新增叠加：${activeFullscreenDraft.sticker?.name ?? ""}`
                   : `正在预览：${activeFullscreenDraft.sticker?.name ?? ""}`}
             </div>
+            {activeFullscreenDraft.mode !== "remove" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ fontSize: 10.5, color: "var(--text-secondary)", fontWeight: 500 }}>
+                  覆盖范围
+                </div>
+                <div className="seg-track" style={{ width: "100%" }}>
+                  <button
+                    type="button"
+                    className={`seg-btn ${activeFullscreenDraft.coverage === "page" ? "active" : ""}`}
+                    style={{ flex: 1, height: 24, fontSize: 11 }}
+                    onClick={() => onChangeFullscreenDraftCoverage("page")}
+                  >
+                    整页覆盖
+                  </button>
+                  <button
+                    type="button"
+                    className={`seg-btn ${activeFullscreenDraft.coverage === "photos" ? "active" : ""}`}
+                    style={{ flex: 1, height: 24, fontSize: 11 }}
+                    onClick={() => onChangeFullscreenDraftCoverage("photos")}
+                  >
+                    仅覆盖照片
+                  </button>
+                </div>
+                {activeFullscreenDraft.coverage === "photos" && filledPhotoCount === 0 && (
+                  <div style={{ fontSize: 10.5, color: "var(--warning-text, #b45309)", lineHeight: 1.4 }}>
+                    添加照片后生效（可先确认保存覆盖范围）
+                  </div>
+                )}
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
               <button
                 type="button"
@@ -359,6 +402,77 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                   <Layers size={11} /> 保留原图层并新增叠加
                 </button>
               )}
+          </div>
+        )}
+
+        {/* Active primary full-screen overlay coverage control & direct selection */}
+        {activeCategory === "fullscreen" && !activeFullscreenDraft && primaryFullscreenLayer && (
+          <div
+            style={{
+              padding: 8,
+              borderRadius: "var(--radius-sm)",
+              background: "var(--bg-elevated)",
+              border: "1px solid var(--border-subtle)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 6,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: "var(--text-primary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                主装饰：{primaryFullscreenLayer.name}
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ height: 22, padding: "0 6px", fontSize: 10.5, flexShrink: 0 }}
+                onClick={() => onSelectLayerById(primaryFullscreenLayer.id)}
+              >
+                选中图层
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>覆盖范围</div>
+              <div className="seg-track" style={{ width: "100%" }}>
+                <button
+                  type="button"
+                  className={`seg-btn ${primaryCoverage === "page" ? "active" : ""}`}
+                  style={{ flex: 1, height: 24, fontSize: 11 }}
+                  onClick={() => onChangePrimaryFullscreenCoverage("page")}
+                >
+                  整页覆盖
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${primaryCoverage === "photos" ? "active" : ""}`}
+                  style={{ flex: 1, height: 24, fontSize: 11 }}
+                  onClick={() => onChangePrimaryFullscreenCoverage("photos")}
+                >
+                  仅覆盖照片
+                </button>
+              </div>
+              {primaryCoverage === "photos" && filledPhotoCount === 0 && (
+                <div style={{ fontSize: 10.5, color: "var(--warning-text, #b45309)", lineHeight: 1.4 }}>
+                  添加照片后生效
+                </div>
+              )}
+            </div>
           </div>
         )}
 

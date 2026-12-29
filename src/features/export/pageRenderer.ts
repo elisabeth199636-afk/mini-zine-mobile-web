@@ -19,6 +19,12 @@ import {
   drawFullscreenPatternToContext,
   isFullscreenPatternSticker,
 } from "../zine/fullscreenPattern";
+import {
+  appendPhotoSlotsUnionClipPath,
+  getFilledPhotoSlots,
+  getVisualRenderOrder,
+  isPhotoCoveredFullscreenSticker,
+} from "../editor/overlayMask";
 
 export function drawBackgroundToContext(
   ctx: CanvasRenderingContext2D,
@@ -334,8 +340,9 @@ export async function renderPageToCanvas(
     bgTextureImage
   );
 
-  const sortedLayers: ZineLayer[] = [...page.layers].sort((a, b) => a.zIndex - b.zIndex);
-  for (const layer of sortedLayers) {
+  const filledPhotoSlots = getFilledPhotoSlots(page.layers);
+  const renderLayers: ZineLayer[] = getVisualRenderOrder(page.layers);
+  for (const layer of renderLayers) {
     if (layer.type === "decor") {
       await drawDecorLayer(ctx, layer);
     } else if (layer.type === "photoSlot") {
@@ -344,7 +351,17 @@ export async function renderPageToCanvas(
         maxPhotoDim: options.maxPhotoDim,
       });
     } else if (layer.type === "sticker") {
-      await drawStickerLayer(ctx, layer);
+      if (isPhotoCoveredFullscreenSticker(layer)) {
+        if (filledPhotoSlots.length > 0) {
+          ctx.save();
+          appendPhotoSlotsUnionClipPath(ctx, filledPhotoSlots);
+          ctx.clip();
+          await drawStickerLayer(ctx, layer);
+          ctx.restore();
+        }
+      } else {
+        await drawStickerLayer(ctx, layer);
+      }
     } else if (layer.type === "text") {
       drawTextLayer(ctx, layer);
     }
