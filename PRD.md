@@ -3,8 +3,8 @@
 - **版本：** V0.5.0｜Mobile Web 第一阶段
 - **更新日期：** 2026-12-29
 - **适用项目：** mini-zine-mobile-web（Mobile Web）
-- **状态：** 本地低保真测试版，基于 V0.4.1（7e101c0）。等待 iPhone 实机验收，未推送 GitHub。
-- **计划仓库：** https://github.com/elisabeth199636-afk/mini-zine-mobile-web
+- **状态：** 低保真候选版（`v0.5.0-rc.1`），基于 PC Web V0.4.1（`7e101c0`）。源码存放于私有 GitHub 仓库。等待 iPhone 实机验收和发布确认。
+- **私有仓库：** https://github.com/elisabeth199636-afk/mini-zine-mobile-web
 
 ## V0.5.0 移动端范围与验收
 
