@@ -2563,7 +2563,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                               : "图层已锁定"
                           : isFullscreenSticker
                             ? (selectedLayer as StickerLayer).overlayCoverage === "photos"
-                              ? "仅覆盖照片（默认点击穿透）"
+                              ? "点图案选贴纸 · 点空隙穿透选照片"
                               : "全屏贴纸可编辑（可锁定穿透）"
                             : selectedLayer.type === "photoSlot"
                               ? "照片容器已解锁"
@@ -2641,7 +2641,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                                 lineHeight: 1.45,
                               }}
                             >
-                              仅渲染在当前页 {pageGuidance.filledPhotoCount} 个已填充照片区域内，默认点击穿透不阻碍照片编辑。
+                              仅渲染在当前页 {pageGuidance.filledPhotoCount} 个已填充照片区域内；点图案可选中贴纸，点空隙直接操作照片（锁定时全穿透）。
                             </div>
                           )
                         ) : (

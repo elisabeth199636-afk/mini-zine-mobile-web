@@ -47,6 +47,7 @@ import {
   getFilteredPhotoCanvas,
 } from "../zine/photoAssets";
 import {
+  drawFullscreenPatternHitToContext,
   drawFullscreenPatternToContext,
   isFullscreenPatternSticker,
 } from "../zine/fullscreenPattern";
@@ -206,8 +207,30 @@ const FullscreenPatternNode: React.FC<{
       opacity={opacity}
       listening={!locked}
       draggable={!locked}
-      onClick={locked ? undefined : onClick}
-      onTap={locked ? undefined : onClick}
+      onMouseDown={
+        locked
+          ? undefined
+          : (e) => {
+              e.cancelBubble = true;
+              onClick();
+            }
+      }
+      onClick={
+        locked
+          ? undefined
+          : (e) => {
+              e.cancelBubble = true;
+              onClick();
+            }
+      }
+      onTap={
+        locked
+          ? undefined
+          : (e) => {
+              e.cancelBubble = true;
+              onClick();
+            }
+      }
       onDragStart={locked ? undefined : onInteractStart}
       onDragEnd={locked ? undefined : onDragEnd}
       onTransformStart={locked ? undefined : onInteractStart}
@@ -223,6 +246,19 @@ const FullscreenPatternNode: React.FC<{
         height={height}
         scaleX={flipX ? -1 : 1}
         scaleY={1}
+        hitFunc={
+          locked
+            ? undefined
+            : (ctx, shape) => {
+                drawFullscreenPatternHitToContext(
+                  ctx as unknown as Parameters<typeof drawFullscreenPatternHitToContext>[0],
+                  shape,
+                  stickerId,
+                  width,
+                  height
+                );
+              }
+        }
       />
     </Group>
   );
@@ -823,8 +859,6 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
 
     if (!selectedLayer || editingTextId === selectedLayer.id) return null;
     if (isLayerEffectivelyLocked(selectedLayer)) return null;
-    // Photo-covered full-screen overlays stay click-through on canvas so they never hinder photo editing
-    if (isPhotoCoveredFullscreenSticker(selectedLayer)) return null;
     if (selectedLayer.type === "photoSlot" && selectedLayer.assetId && photoEditMode === "content") {
       return null;
     }
@@ -1434,10 +1468,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
               const isFullscreenPattern = isFullscreenPatternSticker(stk.stickerId);
               const isPhotoCovered = isPhotoCoveredFullscreenSticker(stk);
               const locked =
-                effectiveLocked ||
-                isPhotoCovered ||
-                Boolean(fineCropSlotId) ||
-                Boolean(normalDraft);
+                effectiveLocked || Boolean(fineCropSlotId) || Boolean(normalDraft);
               const visOpacity = isDimmedByFineCrop ? stk.opacity * 0.25 : stk.opacity;
 
               if (isPhotoCovered && filledPhotoSlots.length === 0) {
@@ -1509,7 +1540,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                     key={stk.id}
                     x={0}
                     y={0}
-                    listening={false}
+                    listening={!locked}
                     clipFunc={(ctx) => appendPhotoSlotsUnionClipPath(ctx, filledPhotoSlots)}
                   >
                     {stickerNode}
