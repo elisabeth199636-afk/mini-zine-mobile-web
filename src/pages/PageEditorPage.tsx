@@ -7,7 +7,7 @@ import {
   Upload,
   Sparkles,
   Sticker,
-  Palette,
+  StickyNote,
   Type,
   Undo2,
   Redo2,
@@ -37,6 +37,7 @@ import type {
   AspectDimensions,
   AssetRecord,
   BackgroundConfig,
+  BackgroundPreset,
   FullscreenStickerDraft,
   NormalStickerDraft,
   OverlayCoverage,
@@ -53,16 +54,12 @@ import type {
   ZinePage,
 } from "../types/zine";
 import {
-  BACKGROUND_COLORS,
-  BACKGROUND_PRESETS,
-  BACKGROUND_TEXTURES,
   FILTERS_CATALOG,
   FONT_OPTIONS,
   getStickerMetaById,
   isFullscreenStickerId,
-  MASTERGO_BG_SWATCHES,
 } from "../features/zine/assetsCatalog";
-import { generateId, isSupportedImageFile, resolvePublicAssetUrl } from "../features/zine/photoAssets";
+import { generateId, isSupportedImageFile } from "../features/zine/photoAssets";
 import { analyzeTemplateSwitch, applyTemplateToPage } from "../features/zine/templates";
 import { renderPageThumbnailDataUrl } from "../features/export/pageRenderer";
 import { savePageAndTouchZine } from "../storage/db";
@@ -84,8 +81,14 @@ import { Modal } from "../components/Modal";
 import { TemplatesBar } from "../components/TemplatesBar";
 import { PagesBar } from "../components/PagesBar";
 import { StickerLibraryPanel } from "../components/StickerLibraryPanel";
+import {
+  describeBackground,
+  normalizeHexColor,
+  PaperPanel,
+} from "../components/PaperPanel";
+import type { PaperSwitchNotice } from "../components/PaperPanel";
 
-type LeftToolTab = "template" | "photo" | "sticker" | "text" | "background" | "filter";
+type LeftToolTab = "template" | "photo" | "sticker" | "text" | "paper" | "filter";
 
 function computeInitialNormalStickerSize(meta: StickerMeta, spec: AspectDimensions) {
   const baseTargetMax = Math.min(spec.logicalWidth, spec.logicalHeight) * 0.24;
@@ -259,6 +262,40 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     run: () => void | Promise<void>;
   } | null>(null);
 
+  // Non-silent feedback banner when switching between Solid Color and Paper Material (V0.4.1)
+  const [paperSwitchNotice, setPaperSwitchNotice] = useState<PaperSwitchNotice | null>(null);
+  const paperNoticeTimerRef = useRef<number | null>(null);
+  const paperNoticeIdRef = useRef<number>(0);
+  const lastColorPickerCommitRef = useRef<number>(0);
+
+  const clearPaperSwitchNotice = useCallback(() => {
+    if (paperNoticeTimerRef.current !== null) {
+      window.clearTimeout(paperNoticeTimerRef.current);
+      paperNoticeTimerRef.current = null;
+    }
+    setPaperSwitchNotice(null);
+  }, []);
+
+  const showPaperSwitchNotice = useCallback((message: string, undoLabel: string) => {
+    if (paperNoticeTimerRef.current !== null) {
+      window.clearTimeout(paperNoticeTimerRef.current);
+    }
+    const id = ++paperNoticeIdRef.current;
+    setPaperSwitchNotice({ id, message, undoLabel });
+    paperNoticeTimerRef.current = window.setTimeout(() => {
+      setPaperSwitchNotice((cur) => (cur?.id === id ? null : cur));
+      paperNoticeTimerRef.current = null;
+    }, 6500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (paperNoticeTimerRef.current !== null) {
+        window.clearTimeout(paperNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
   // Global browser-persistent sticker preferences (favorites + recent formal uses, shared across zines, never in Undo history)
   const [stickerPrefs, setStickerPrefs] = useState<StickerPreferences>(() =>
     loadStickerPreferences()
@@ -300,9 +337,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   const autosaveTimerRef = useRef<number | null>(null);
   const dirtyRef = useRef<boolean>(false);
+  const pageRevisionRef = useRef<number>(0);
 
   // Reset history & selection when switching page
   useEffect(() => {
+    pageRevisionRef.current += 1;
     pastRef.current = [];
     futureRef.current = [];
     setPast([]);
@@ -315,6 +354,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     setFullscreenDraft(null);
     normalDraftRef.current = null;
     fullscreenDraftRef.current = null;
+    clearPaperSwitchNotice();
     dirtyRef.current = false;
     // State 1 guidance: opening a fresh blank page defaults smoothly to Templates panel
     const cur = pageRef.current;
@@ -325,7 +365,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     if (isBlankUnedited) {
       setToolTab("template");
     }
-  }, [activePageId]);
+  }, [activePageId, clearPaperSwitchNotice]);
 
   // Fit canvas to viewport automatically (only when autoFit is enabled; never resets manual zoom on tab switches)
   const recomputeFitZoom = useCallback(() => {
@@ -358,6 +398,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   const persistPageDraft = useCallback(
     async (pageToSave: ZinePage, updateThumb = false): Promise<boolean> => {
+      const saveRevision = pageRevisionRef.current;
       setSaveState("saving");
       try {
         const now = Date.now();
@@ -371,12 +412,17 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           finalPage = { ...finalPage, thumbnailDataUrl: thumb };
         }
         await savePageAndTouchZine(finalPage, zine.id, now);
-        onPageUpdated(finalPage, now);
-        dirtyRef.current = false;
-        setSaveState("saved");
+        // Never overwrite newer in-memory edits if user kept editing while IndexedDB write was in flight
+        if (pageRevisionRef.current === saveRevision) {
+          onPageUpdated(finalPage, now);
+          dirtyRef.current = false;
+          setSaveState("saved");
+        }
         return true;
       } catch (err) {
-        setSaveState("error");
+        if (pageRevisionRef.current === saveRevision) {
+          setSaveState("error");
+        }
         notify("error", err instanceof Error ? err.message : "自动保存失败，请检查存储空间");
         return false;
       }
@@ -409,6 +455,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   const applyPageChange = useCallback(
     (updater: (cur: ZinePage) => ZinePage, commitHistory = true) => {
+      pageRevisionRef.current += 1;
       const current = pageRef.current;
       const next = {
         ...updater(current),
@@ -432,6 +479,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   const handleUndo = useCallback(() => {
     const curPast = pastRef.current;
     if (curPast.length === 0) return;
+    pageRevisionRef.current += 1;
     const prev = curPast[curPast.length - 1];
     const nextPast = curPast.slice(0, -1);
     const nextFuture = [structuredClone(pageRef.current), ...futureRef.current];
@@ -439,14 +487,16 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     futureRef.current = nextFuture;
     setPast(nextPast);
     setFuture(nextFuture);
+    clearPaperSwitchNotice();
     pageRef.current = prev;
     onPageUpdated(prev);
     scheduleAutosave(prev);
-  }, [onPageUpdated, scheduleAutosave]);
+  }, [onPageUpdated, scheduleAutosave, clearPaperSwitchNotice]);
 
   const handleRedo = useCallback(() => {
     const curFuture = futureRef.current;
     if (curFuture.length === 0) return;
+    pageRevisionRef.current += 1;
     const next = curFuture[0];
     const nextFuture = curFuture.slice(1);
     const nextPast = [...pastRef.current, structuredClone(pageRef.current)];
@@ -454,10 +504,141 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     futureRef.current = nextFuture;
     setFuture(nextFuture);
     setPast(nextPast);
+    clearPaperSwitchNotice();
     pageRef.current = next;
     onPageUpdated(next);
     scheduleAutosave(next);
-  }, [onPageUpdated, scheduleAutosave]);
+  }, [onPageUpdated, scheduleAutosave, clearPaperSwitchNotice]);
+
+  // Unified Paper & Template Color handlers (share the exact same underlying page.background config)
+  const handleSelectSolidColor = useCallback(
+    (rawHex: string, source: "swatch" | "picker") => {
+      const nextHex = normalizeHexColor(rawHex);
+      const curBg = pageRef.current.background;
+      if (curBg.type === "solid" && normalizeHexColor(curBg.color) === nextHex) {
+        return;
+      }
+
+      const wasNonSolid = curBg.type !== "solid";
+      const prevInfo = wasNonSolid ? describeBackground(curBg) : null;
+      const now = Date.now();
+      const shouldCommitHistory =
+        source === "swatch" || wasNonSolid || now - lastColorPickerCommitRef.current > 600;
+      if (source === "picker" && shouldCommitHistory) {
+        lastColorPickerCommitRef.current = now;
+      }
+
+      applyPageChange(
+        (cur) => ({
+          ...cur,
+          background: {
+            ...cur.background,
+            type: "solid",
+            color: nextHex,
+            patternId: undefined,
+            textureUrl: undefined,
+            customizedByUser: true,
+          },
+        }),
+        shouldCommitHistory
+      );
+
+      if (prevInfo) {
+        showPaperSwitchNotice(
+          `已从「${prevInfo.name}」切换为纯色 ${nextHex}`,
+          "恢复材质"
+        );
+      } else {
+        clearPaperSwitchNotice();
+      }
+    },
+    [applyPageChange, showPaperSwitchNotice, clearPaperSwitchNotice]
+  );
+
+  const handleSelectPaperTexture = useCallback(
+    (tex: BackgroundPreset) => {
+      const curBg = pageRef.current.background;
+      if (curBg.type === "texture" && curBg.textureUrl === tex.textureUrl) {
+        return;
+      }
+      const wasSolid = curBg.type === "solid";
+      const prevHex = normalizeHexColor(curBg.color);
+
+      applyPageChange((cur) => ({
+        ...cur,
+        background: {
+          ...cur.background,
+          type: "texture",
+          color: tex.color,
+          patternId: undefined,
+          textureUrl: tex.textureUrl,
+          customizedByUser: true,
+        },
+      }));
+
+      if (wasSolid) {
+        showPaperSwitchNotice(
+          `已切换为材质「${tex.name}」（原纯色 ${prevHex}）`,
+          "恢复纯色"
+        );
+      } else {
+        clearPaperSwitchNotice();
+      }
+    },
+    [applyPageChange, showPaperSwitchNotice, clearPaperSwitchNotice]
+  );
+
+  const handleSelectPaperPattern = useCallback(
+    (preset: BackgroundPreset) => {
+      const curBg = pageRef.current.background;
+      if (curBg.type === preset.type && curBg.patternId === preset.patternId) {
+        return;
+      }
+      const wasSolid = curBg.type === "solid";
+      const prevHex = normalizeHexColor(curBg.color);
+
+      applyPageChange((cur) => ({
+        ...cur,
+        background: {
+          ...cur.background,
+          type: preset.type,
+          color: preset.color,
+          patternId: preset.patternId,
+          textureUrl: undefined,
+          customizedByUser: true,
+        },
+      }));
+
+      if (wasSolid) {
+        showPaperSwitchNotice(
+          `已切换为「${preset.name}」（原纯色 ${prevHex}）`,
+          "恢复纯色"
+        );
+      } else {
+        clearPaperSwitchNotice();
+      }
+    },
+    [applyPageChange, showPaperSwitchNotice, clearPaperSwitchNotice]
+  );
+
+  const handleResetTemplateBackground = useCallback(() => {
+    clearPaperSwitchNotice();
+    applyPageChange((cur) => ({
+      ...cur,
+      background: {
+        ...cur.background,
+        type: cur.background.defaultTextureUrl
+          ? "texture"
+          : cur.background.defaultPatternId
+            ? "paper"
+            : "solid",
+        color: cur.background.defaultColor,
+        patternId: cur.background.defaultPatternId,
+        textureUrl: cur.background.defaultTextureUrl,
+        customizedByUser: false,
+      },
+    }));
+  }, [applyPageChange, clearPaperSwitchNotice]);
 
   const selectedLayer = useMemo(
     () => activePage.layers.find((l) => l.id === selectedLayerId) ?? null,
@@ -1078,11 +1259,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   const commitTemplateSwitch = useCallback(
     (tpl: PageTemplate) => {
+      pageRevisionRef.current += 1;
       const current = pageRef.current;
-      const wasBlankUnedited =
-        (!current.templateId || current.templateId === "blank") &&
-        current.layers.length === 0 &&
-        !current.background.customizedByUser;
       const { nextPage, overflowAssetIds } = applyTemplateToPage(current, tpl);
       const nextPast = [...pastRef.current.slice(-39), structuredClone(current)];
       pastRef.current = nextPast;
@@ -1093,14 +1271,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       setPhotoEditMode("content");
       setFineCropSlotId(null);
       cropInitialSnapshotRef.current = null;
+      clearPaperSwitchNotice();
       onPageUpdated(nextPage);
       pageRef.current = nextPage;
       scheduleAutosave(nextPage);
-
-      // State 2 guidance: first time applying a photo-slot template onto a blank page smoothly guides to Photo panel
-      if (wasBlankUnedited && !tpl.isBlank && tpl.photoSlotCount > 0) {
-        setToolTab("photo");
-      }
 
       if (overflowAssetIds.length > 0) {
         notify(
@@ -1109,7 +1283,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         );
       }
     },
-    [onPageUpdated, scheduleAutosave, notify]
+    [onPageUpdated, scheduleAutosave, notify, clearPaperSwitchNotice]
   );
 
   const handleSelectTemplate = useCallback(
@@ -1507,7 +1681,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 { id: "photo", label: "照片", icon: ImageIcon },
                 { id: "sticker", label: "贴纸", icon: Sticker },
                 { id: "text", label: "文字", icon: Type },
-                { id: "background", label: "背景", icon: Palette },
+                { id: "paper", label: "纸张", icon: StickyNote },
                 { id: "filter", label: "滤镜", icon: Sparkles },
               ] as const
             ).map((item) => {
@@ -1517,6 +1691,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  data-testid={`left-tab-${item.id}`}
                   onClick={() => setToolTab(item.id)}
                   style={{
                     display: "flex",
@@ -1547,8 +1722,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               flex: 1,
               minWidth: 0,
               minHeight: 0,
-              overflowY: toolTab === "sticker" ? "hidden" : "auto",
-              display: toolTab === "sticker" ? "flex" : "block",
+              overflowY:
+                toolTab === "sticker" || toolTab === "template" || toolTab === "paper"
+                  ? "hidden"
+                  : "auto",
+              display:
+                toolTab === "sticker" || toolTab === "template" || toolTab === "paper"
+                  ? "flex"
+                  : "block",
               flexDirection: "column",
               padding: 12,
             }}
@@ -1557,12 +1738,21 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               <TemplatesBar
                 aspectRatio={zine.aspectRatio}
                 currentTemplateId={activePage.templateId}
+                currentBackground={activePage.background}
                 isFreeformEdited={
                   (!activePage.templateId || activePage.templateId === "blank") &&
                   (activePage.layers.length > 0 || Boolean(activePage.background.customizedByUser))
                 }
                 isBlankUnedited={pageGuidance.isBlankUnedited}
+                emptyPhotoSlotCount={pageGuidance.emptyPhotoSlotCount}
+                filledPhotoCount={pageGuidance.filledPhotoCount}
+                switchNotice={paperSwitchNotice}
                 onSelectTemplate={handleSelectTemplate}
+                onSelectColor={handleSelectSolidColor}
+                onResetColor={handleResetTemplateBackground}
+                onUndoSwitch={handleUndo}
+                onDismissNotice={clearPaperSwitchNotice}
+                onOpenPaperPanel={() => setToolTab("paper")}
                 onSkipToTab={(tab) => setToolTab(tab)}
               />
             )}
@@ -1633,6 +1823,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                         type="button"
                         className="btn btn-sm"
                         style={{ height: 26, fontSize: 11, padding: "0 9px" }}
+                        onClick={() => setToolTab("text")}
+                      >
+                        文字
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ height: 26, fontSize: 11, padding: "0 9px" }}
                         onClick={() => setToolTab("filter")}
                       >
                         滤镜
@@ -1641,9 +1839,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                         type="button"
                         className="btn btn-sm"
                         style={{ height: 26, fontSize: 11, padding: "0 9px" }}
-                        onClick={() => setToolTab("background")}
+                        onClick={() => setToolTab("paper")}
                       >
-                        背景
+                        纸张
                       </button>
                     </div>
                   </div>
@@ -1858,266 +2056,23 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               />
             )}
 
-            {toolTab === "background" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  纸张底纹材质（{BACKGROUND_TEXTURES.length} 款 · 整页等比覆盖）
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                  {BACKGROUND_TEXTURES.map((tex) => {
-                    const active =
-                      activePage.background.type === "texture" &&
-                      activePage.background.textureUrl === tex.textureUrl;
-                    return (
-                      <button
-                        key={tex.id}
-                        type="button"
-                        onClick={() =>
-                          applyPageChange((cur) => ({
-                            ...cur,
-                            background: {
-                              ...cur.background,
-                              type: "texture",
-                              color: tex.color,
-                              patternId: undefined,
-                              textureUrl: tex.textureUrl,
-                              customizedByUser: true,
-                            },
-                          }))
-                        }
-                        style={{
-                          padding: 6,
-                          borderRadius: "var(--radius-sm)",
-                          background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
-                          border: active
-                            ? "1.5px solid var(--accent)"
-                            : "1px solid var(--border-subtle)",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 5,
-                          alignItems: "center",
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: "100%",
-                            height: 52,
-                            borderRadius: 6,
-                            overflow: "hidden",
-                            background: tex.color,
-                            border: "1px solid rgba(0, 0, 0, 0.08)",
-                          }}
-                        >
-                          {tex.thumbnailUrl && (
-                            <img
-                              src={resolvePublicAssetUrl(tex.thumbnailUrl)}
-                              alt={tex.name}
-                              style={{
-                                width: "100%",
-                                height: "100%",
-                                objectFit: "cover",
-                                display: "block",
-                              }}
-                            />
-                          )}
-                        </div>
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: active ? 600 : 500,
-                            color: active ? "var(--accent)" : "var(--text-primary)",
-                          }}
-                        >
-                          {tex.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {onApplyBackgroundToAllPages && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => onApplyBackgroundToAllPages(activePage.background)}
-                  >
-                    将当前背景应用到整本 {pages.length} 页
-                  </button>
-                )}
-
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 2 }}>
-                  纯色背景
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
-                  {BACKGROUND_COLORS.map((hex) => {
-                    const active =
-                      activePage.background.type === "solid" &&
-                      activePage.background.color.toUpperCase() === hex.toUpperCase();
-                    const mgMatch = MASTERGO_BG_SWATCHES.find(
-                      (s) => s.color.toUpperCase() === hex.toUpperCase()
-                    );
-                    const isDark = hex.toUpperCase() === "#14161A" || hex.toUpperCase() === "#156047";
-                    return (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() =>
-                          applyPageChange((cur) => ({
-                            ...cur,
-                            background: {
-                              ...cur.background,
-                              type: "solid",
-                              color: hex,
-                              patternId: undefined,
-                              textureUrl: undefined,
-                              customizedByUser: true,
-                            },
-                          }))
-                        }
-                        style={{
-                          height: 32,
-                          borderRadius: 8,
-                          background: hex,
-                          border: active
-                            ? "2px solid #ffffff"
-                            : "1px solid rgba(0, 0, 0, 0.14)",
-                          boxShadow: active ? "0 0 0 2px var(--accent)" : "none",
-                          display: "inline-flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          color: isDark ? "#ffffff" : "#1d1d1f",
-                          transition: "transform 0.12s ease",
-                        }}
-                        title={mgMatch ? `${mgMatch.label} (${hex})` : hex}
-                      >
-                        {active && <Check size={13} strokeWidth={2.5} />}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    fontSize: 12,
-                    color: "var(--text-secondary)",
-                    padding: "4px 2px",
-                  }}
-                >
-                  <span>自定义颜色</span>
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                      {(activePage.background.color || "#FFFFFF").toUpperCase()}
-                    </span>
-                    <input
-                      type="color"
-                      value={activePage.background.color || "#FFFFFF"}
-                      onChange={(e) =>
-                        applyPageChange((cur) => ({
-                          ...cur,
-                          background: {
-                            ...cur.background,
-                            type: "solid",
-                            color: e.target.value,
-                            patternId: undefined,
-                            textureUrl: undefined,
-                            customizedByUser: true,
-                          },
-                        }))
-                      }
-                      style={{ width: 32, height: 24, border: "none", background: "none", cursor: "pointer" }}
-                    />
-                  </div>
-                </label>
-
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 4 }}>
-                  网点与方格底纹
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8 }}>
-                  {BACKGROUND_PRESETS.filter((p) => p.type !== "solid").map((preset) => {
-                    const active =
-                      activePage.background.type === preset.type &&
-                      activePage.background.patternId === preset.patternId;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() =>
-                          applyPageChange((cur) => ({
-                            ...cur,
-                            background: {
-                              ...cur.background,
-                              type: preset.type,
-                              color: preset.color,
-                              patternId: preset.patternId,
-                              textureUrl: undefined,
-                              customizedByUser: true,
-                            },
-                          }))
-                        }
-                        style={{
-                          padding: 6,
-                          borderRadius: "var(--radius-sm)",
-                          background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
-                          border: active
-                            ? "1.5px solid var(--accent)"
-                            : "1px solid var(--border-subtle)",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 5,
-                          alignItems: "center",
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: "100%",
-                            height: 44,
-                            borderRadius: 6,
-                            background: preset.previewCss,
-                            backgroundSize: "14px 14px",
-                            border: "1px solid rgba(0, 0, 0, 0.08)",
-                          }}
-                        />
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: active ? 600 : 400,
-                            color: active ? "var(--accent)" : "var(--text-primary)",
-                          }}
-                        >
-                          {preset.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
-                    applyPageChange((cur) => ({
-                      ...cur,
-                      background: {
-                        ...cur.background,
-                        type: cur.background.defaultTextureUrl
-                          ? "texture"
-                          : cur.background.defaultPatternId
-                            ? "paper"
-                            : "solid",
-                        color: cur.background.defaultColor,
-                        patternId: cur.background.defaultPatternId,
-                        textureUrl: cur.background.defaultTextureUrl,
-                        customizedByUser: false,
-                      },
-                    }))
-                  }
-                >
-                  <RotateCcw size={13} /> 恢复模板默认背景
-                </button>
-              </div>
+            {toolTab === "paper" && (
+              <PaperPanel
+                background={activePage.background}
+                pageCount={pages.length}
+                switchNotice={paperSwitchNotice}
+                onUndoSwitch={handleUndo}
+                onDismissNotice={clearPaperSwitchNotice}
+                onSelectColor={handleSelectSolidColor}
+                onSelectTexture={handleSelectPaperTexture}
+                onSelectPattern={handleSelectPaperPattern}
+                onApplyToAllPages={
+                  onApplyBackgroundToAllPages
+                    ? () => onApplyBackgroundToAllPages(activePage.background)
+                    : undefined
+                }
+                onResetToDefault={handleResetTemplateBackground}
+              />
             )}
 
             {toolTab === "text" && (
@@ -2339,11 +2294,31 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   >
                     画布 <span className="mono">{spec.logicalWidth}×{spec.logicalHeight}</span>
                     {pageGuidance.isBlankUnedited
-                      ? " · 可在左侧选择模板，或自由添加照片与贴纸"
+                      ? " · 左侧选择模板并可选调整配色，或自由添加照片与贴纸"
                       : pageGuidance.emptyPhotoSlotCount > 0 && pageGuidance.filledPhotoCount === 0
-                        ? " · 双击画布空位或左侧添图"
+                        ? " · 可选调整模板配色，双击空位或点左侧导入照片"
                         : " · 四角外围拖拽旋转、双击照片精细裁切、双击文字编辑"}
                   </span>
+                  {pageGuidance.emptyPhotoSlotCount > 0 &&
+                    pageGuidance.filledPhotoCount === 0 &&
+                    toolTab === "template" && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-pill"
+                        style={{
+                          height: 24,
+                          padding: "0 10px",
+                          fontSize: 11,
+                          color: "var(--accent)",
+                          borderColor: "var(--accent-border)",
+                          background: "var(--accent-soft)",
+                          flexShrink: 0,
+                        }}
+                        onClick={() => setToolTab("photo")}
+                      >
+                        <ImageIcon size={11} /> 添加照片
+                      </button>
+                    )}
                   {pageGuidance.filledPhotoCount > 0 &&
                     !pageGuidance.hasStickers &&
                     toolTab !== "sticker" && (
@@ -3104,25 +3079,57 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 );
               })}
 
-              {/* Locked Background layer at bottom */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "6px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  background: "var(--bg-input)",
-                  color: "var(--text-muted)",
-                  fontSize: 11,
-                  marginTop: 2,
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Palette size={12} /> 页面背景（锁定底层）
-                </span>
-                <Lock size={11} />
-              </div>
+              {/* Locked Paper / Background layer at bottom */}
+              {(() => {
+                const paperDesc = describeBackground(activePage.background);
+                return (
+                  <div
+                    data-testid="layers-paper-row"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 6,
+                      padding: "6px 8px",
+                      borderRadius: "var(--radius-sm)",
+                      background: "var(--bg-input)",
+                      color: "var(--text-muted)",
+                      fontSize: 11,
+                      marginTop: 2,
+                    }}
+                    title={`当前页面纸张：${paperDesc.kindLabel}（${paperDesc.name}）`}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        minWidth: 0,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <StickyNote size={12} style={{ flexShrink: 0 }} />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        页面纸张（锁定底层）
+                      </span>
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 9.5,
+                          padding: "1px 5px",
+                          borderRadius: 999,
+                          background: "rgba(0, 0, 0, 0.05)",
+                          color: "var(--text-secondary)",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {paperDesc.shortKindLabel}
+                      </span>
+                    </span>
+                    <Lock size={11} style={{ flexShrink: 0 }} />
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </aside>

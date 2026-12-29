@@ -231,7 +231,8 @@ function isUserCustomizedBackground(bg: BackgroundConfig): boolean {
   if (bg.customizedByUser) return true;
   if (bg.color.toUpperCase() !== (bg.defaultColor || "#FFFFFF").toUpperCase()) return true;
   if ((bg.patternId || "") !== (bg.defaultPatternId || "")) return true;
-  if (bg.type !== "solid" && !bg.defaultPatternId) return true;
+  if ((bg.textureUrl || "") !== (bg.defaultTextureUrl || "")) return true;
+  if (bg.type !== "solid" && !bg.defaultPatternId && !bg.defaultTextureUrl) return true;
   return false;
 }
 

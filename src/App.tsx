@@ -404,7 +404,7 @@ export const App: React.FC = () => {
           .map((z) => (z.id === updatedZine.id ? updatedZine : z))
           .sort((a, b) => b.updatedAt - a.updatedAt)
       );
-      notify("success", `已将当前背景应用至整本 ${updatedPages.length} 页`);
+      notify("success", `已将当前纸张应用至整本 ${updatedPages.length} 页`);
     },
     [activeZine, zinePagesMap, notify]
   );
