@@ -1,15 +1,15 @@
 # Mini Zine · Mobile Web (v0.5.0)
 
-独立小杂志（Zine）创意影像网页工具 — **V0.5.0 移动端本地测试版**。
+独立小杂志（Zine）创意影像网页工具 — **V0.5.0 移动端公开测试版**。
 
 > 详细产品需求见 [PRD.md](./PRD.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 来源与发布
 
 - 来源为 [Mini Zine PC Web](https://github.com/elisabeth199636-afk/mini-zine-web) 的稳定版 `v0.4.1`，提交为 `7e101c096ae36c63155c32a79130b4660c4f387e`。
-- 移动端使用独立的 [GitHub 私有仓库](https://github.com/elisabeth199636-afk/mini-zine-mobile-web)，Topics 为 `mini-zine`、`mobile-web`。
-- 移动端按独立版本记录需求、变更、提交、标签、构建和发布。Pages 工作流仅手动触发。确认发布范围与 GitHub 方案支持后，在移动仓库中将 Pages 来源选为 GitHub Actions，再手动运行工作流。
-- [规划中的移动版 Pages 地址](https://elisabeth199636-afk.github.io/mini-zine-mobile-web/)。
+- 移动端使用独立的 [GitHub 公开仓库](https://github.com/elisabeth199636-afk/mini-zine-mobile-web)，Topics 为 `mini-zine`、`mobile-web`。
+- 移动端按独立版本记录需求、变更、提交、标签、构建和发布。Pages 工作流仅手动触发。首次部署由 [GitHub Actions](https://github.com/elisabeth199636-afk/mini-zine-mobile-web/actions/runs/52529190912) 完成。
+- [移动版公开体验地址](https://elisabeth199636-afk.github.io/mini-zine-mobile-web/)。
 - 移动版独立使用 IndexedDB `mini_zine_mobile_db` 和本地贴纸偏好键，避免同域的桌面版和移动版共用浏览器数据。现有画册继续保存在原地址，独立移动版从新存储开始。
 - 模板、贴纸、滤镜、画册结构、渲染和导出保持兼容。修改共用能力时，在变更日志中记录另一端是否需要同步，确认后独立提交。
 
