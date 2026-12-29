@@ -177,6 +177,19 @@ export interface StickerMeta {
   aliases?: string[];
 }
 
+export interface RecentStickerItem {
+  stickerId: string;
+  usedAt: number;
+}
+
+/** Global browser-level sticker preferences shared across all zines (V0.4.0) */
+export interface StickerPreferences {
+  /** Deduplicated favorite sticker IDs ordered by most recently favorited first */
+  favoriteIds: string[];
+  /** Deduplicated recent formal uses ordered by most recently used first (max 30) */
+  recentItems: RecentStickerItem[];
+}
+
 export interface FilterMeta {
   id: string;
   name: string;

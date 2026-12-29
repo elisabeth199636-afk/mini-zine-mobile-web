@@ -46,6 +46,7 @@ import type {
   StickerCategory,
   StickerLayer,
   StickerMeta,
+  StickerPreferences,
   TextLayer,
   Zine,
   ZineLayer,
@@ -65,6 +66,13 @@ import { generateId, isSupportedImageFile, resolvePublicAssetUrl } from "../feat
 import { analyzeTemplateSwitch, applyTemplateToPage } from "../features/zine/templates";
 import { renderPageThumbnailDataUrl } from "../features/export/pageRenderer";
 import { savePageAndTouchZine } from "../storage/db";
+import {
+  loadStickerPreferences,
+  recordRecentInPreferences,
+  saveStickerPreferences,
+  STICKER_PREFS_STORAGE_KEY,
+  toggleFavoriteInPreferences,
+} from "../storage/stickerPreferences";
 import { ZineCanvas } from "../features/editor/ZineCanvas";
 import {
   clampPhotoTransform,
@@ -250,6 +258,37 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     actionLabel: string;
     run: () => void | Promise<void>;
   } | null>(null);
+
+  // Global browser-persistent sticker preferences (favorites + recent formal uses, shared across zines, never in Undo history)
+  const [stickerPrefs, setStickerPrefs] = useState<StickerPreferences>(() =>
+    loadStickerPreferences()
+  );
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STICKER_PREFS_STORAGE_KEY) {
+        setStickerPrefs(loadStickerPreferences());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const handleToggleFavoriteSticker = useCallback((stickerId: string) => {
+    setStickerPrefs((prev) => {
+      const next = toggleFavoriteInPreferences(prev, stickerId);
+      saveStickerPreferences(next);
+      return next;
+    });
+  }, []);
+
+  const recordStickerFormalUse = useCallback((stickerId: string) => {
+    setStickerPrefs((prev) => {
+      const next = recordRecentInPreferences(prev, stickerId);
+      saveStickerPreferences(next);
+      return next;
+    });
+  }, []);
 
   // Per-session Undo/Redo history for the currently open page
   const [past, setPast] = useState<ZinePage[]>([]);
@@ -675,8 +714,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       ...cur,
       layers: [...cur.layers, newSticker],
     }));
+    recordStickerFormalUse(draft.stickerId);
     setSelectedLayerId(newId);
-  }, [applyPageChange]);
+  }, [applyPageChange, recordStickerFormalUse]);
 
   const handleCancelNormalDraft = useCallback(() => {
     normalDraftRef.current = null;
@@ -807,6 +847,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 : l
             ),
           }));
+          recordStickerFormalUse(meta.id);
           setSelectedLayerId(draft.targetLayerId);
           return;
         }
@@ -838,9 +879,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         ...cur,
         layers: [...cur.layers, newLayer],
       }));
+      recordStickerFormalUse(meta.id);
       setSelectedLayerId(newId);
     },
-    [applyPageChange, selectedLayerId, spec.logicalWidth, spec.logicalHeight]
+    [applyPageChange, recordStickerFormalUse, selectedLayerId, spec.logicalWidth, spec.logicalHeight]
   );
 
   const handleConfirmFullscreenDraft = useCallback(
@@ -909,9 +951,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
         ...cur,
         layers: [...cur.layers, newSticker],
       }));
+      recordStickerFormalUse(meta.id);
       setSelectedLayerId(newId);
     },
-    [spec, applyPageChange, handleSelectFullscreenSticker]
+    [spec, applyPageChange, recordStickerFormalUse, handleSelectFullscreenSticker]
   );
 
   const runWithDraftGuard = useCallback(
@@ -1499,7 +1542,17 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           </div>
 
           {/* Independently scrollable active material panel */}
-          <div style={{ flex: 1, minWidth: 0, overflowY: "auto", padding: 12 }}>
+          <div
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflowY: toolTab === "sticker" ? "hidden" : "auto",
+              display: toolTab === "sticker" ? "flex" : "block",
+              flexDirection: "column",
+              padding: 12,
+            }}
+          >
             {toolTab === "template" && (
               <TemplatesBar
                 aspectRatio={zine.aspectRatio}
@@ -1784,6 +1837,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 activeFullscreenDraft={fullscreenDraft}
                 primaryFullscreenLayer={primaryUserFullscreenLayer}
                 filledPhotoCount={pageGuidance.filledPhotoCount}
+                favoriteIds={stickerPrefs.favoriteIds}
+                recentItems={stickerPrefs.recentItems}
                 onCategoryChange={setStickerCat}
                 onSelectNormalSticker={handleSelectNormalSticker}
                 onSelectFullscreenSticker={handleSelectFullscreenSticker}
@@ -1799,6 +1854,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   }
                 }}
                 onSelectLayerById={(layerId) => setSelectedLayerId(layerId)}
+                onToggleFavorite={handleToggleFavoriteSticker}
               />
             )}
 

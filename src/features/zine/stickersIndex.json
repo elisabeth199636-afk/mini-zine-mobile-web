@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "updatedAt": "2026-12-26",
+  "version": "1.3.0",
+  "updatedAt": "2026-12-29",
   "categories": [
     {
       "id": "normal",
@@ -28,7 +28,29 @@
       "height": 383,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "f5e9d8263d103a8a"
+      "sha256": "f5e9d8263d103a8a",
+      "nameEn": "Hand-drawn Rabbit",
+      "tags": [
+        "动物",
+        "兔子",
+        "手绘",
+        "线条",
+        "插画",
+        "可爱",
+        "白色",
+        "装饰"
+      ],
+      "aliases": [
+        "小兔",
+        "兔兔",
+        "白兔",
+        "长耳兔",
+        "rabbit",
+        "bunny",
+        "sketch",
+        "handdrawn",
+        "animal"
+      ]
     },
     {
       "id": "stk_sketch_unicorn",
@@ -41,7 +63,28 @@
       "height": 469,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "04c7da73da09a839"
+      "sha256": "04c7da73da09a839",
+      "nameEn": "Hand-drawn Unicorn",
+      "tags": [
+        "动物",
+        "独角兽",
+        "手绘",
+        "线条",
+        "插画",
+        "童话",
+        "可爱",
+        "装饰"
+      ],
+      "aliases": [
+        "小马",
+        "梦幻",
+        "神兽",
+        "unicorn",
+        "horse",
+        "pony",
+        "sketch",
+        "fantasy"
+      ]
     },
     {
       "id": "stk_sketch_balloons",
@@ -54,7 +97,28 @@
       "height": 448,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "8160220a08f87a50"
+      "sha256": "8160220a08f87a50",
+      "nameEn": "Hand-drawn Balloons",
+      "tags": [
+        "派对",
+        "气球",
+        "手绘",
+        "线条",
+        "插画",
+        "生日",
+        "节日",
+        "装饰"
+      ],
+      "aliases": [
+        "派对气球",
+        "生日气球",
+        "庆祝",
+        "balloon",
+        "balloons",
+        "party",
+        "birthday",
+        "sketch"
+      ]
     },
     {
       "id": "stk_sketch_stars",
@@ -67,7 +131,26 @@
       "height": 321,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "0211918a3658252c"
+      "sha256": "0211918a3658252c",
+      "nameEn": "Hand-drawn Stars",
+      "tags": [
+        "星星",
+        "手绘",
+        "线条",
+        "插画",
+        "闪光",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "五角星",
+        "小星星",
+        "星光",
+        "star",
+        "stars",
+        "sparkle",
+        "sketch"
+      ]
     },
     {
       "id": "stk_sketch_cake_01",
@@ -80,7 +163,29 @@
       "height": 369,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "84457c4c2eccbf55"
+      "sha256": "84457c4c2eccbf55",
+      "nameEn": "Hand-drawn Cake Slice",
+      "tags": [
+        "甜品",
+        "蛋糕",
+        "美食",
+        "手绘",
+        "线条",
+        "插画",
+        "生日",
+        "装饰"
+      ],
+      "aliases": [
+        "三角蛋糕",
+        "切片蛋糕",
+        "奶油蛋糕",
+        "甜点",
+        "cake",
+        "slice",
+        "dessert",
+        "bakery",
+        "sketch"
+      ]
     },
     {
       "id": "stk_sketch_cake_02",
@@ -93,7 +198,31 @@
       "height": 385,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "6d8cdb3d18b95b9b"
+      "sha256": "6d8cdb3d18b95b9b",
+      "nameEn": "Hand-drawn Birthday Cake",
+      "tags": [
+        "甜品",
+        "蛋糕",
+        "生日",
+        "美食",
+        "手绘",
+        "线条",
+        "蜡烛",
+        "派对",
+        "装饰"
+      ],
+      "aliases": [
+        "生日蛋糕",
+        "整蛋糕",
+        "蜡烛蛋糕",
+        "庆祝",
+        "birthday cake",
+        "cake",
+        "candle",
+        "dessert",
+        "party",
+        "sketch"
+      ]
     },
     {
       "id": "stk_sketch_bow",
@@ -106,7 +235,27 @@
       "height": 347,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "af5ec8e4b2a0d78a"
+      "sha256": "af5ec8e4b2a0d78a",
+      "nameEn": "Hand-drawn Bow Ribbon",
+      "tags": [
+        "蝴蝶结",
+        "丝带",
+        "手绘",
+        "线条",
+        "插画",
+        "少女",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "领结",
+        "缎带",
+        "飘带",
+        "bow",
+        "ribbon",
+        "knot",
+        "sketch"
+      ]
     },
     {
       "id": "stk_sketch_tableware",
@@ -119,7 +268,31 @@
       "height": 349,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "c0cc225441c6e0e4"
+      "sha256": "c0cc225441c6e0e4",
+      "nameEn": "Hand-drawn Tableware",
+      "tags": [
+        "餐具",
+        "生活",
+        "美食",
+        "手绘",
+        "线条",
+        "插画",
+        "日常",
+        "装饰"
+      ],
+      "aliases": [
+        "刀叉",
+        "勺子",
+        "杯盘",
+        "下午茶",
+        "野餐",
+        "tableware",
+        "cutlery",
+        "fork",
+        "spoon",
+        "dining",
+        "sketch"
+      ]
     },
     {
       "id": "stk_denim_stamp_01",
@@ -132,7 +305,31 @@
       "height": 614,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "d917082ecf705cbc"
+      "sha256": "d917082ecf705cbc",
+      "nameEn": "Denim Barcode Stamp",
+      "tags": [
+        "邮票",
+        "条码",
+        "牛仔布",
+        "织物",
+        "蓝色",
+        "复古",
+        "标签",
+        "票据"
+      ],
+      "aliases": [
+        "牛仔邮票",
+        "布艺邮票",
+        "条形码",
+        "牛仔",
+        "织布",
+        "denim",
+        "fabric",
+        "stamp",
+        "barcode",
+        "blue",
+        "ticket"
+      ]
     },
     {
       "id": "stk_denim_stamp_02",
@@ -145,7 +342,31 @@
       "height": 614,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "39291e6a4a21a19f"
+      "sha256": "39291e6a4a21a19f",
+      "nameEn": "Cream Fabric Travel Stamp",
+      "tags": [
+        "邮票",
+        "旅行",
+        "织物",
+        "布艺",
+        "米白",
+        "复古",
+        "标签",
+        "票据"
+      ],
+      "aliases": [
+        "米色邮票",
+        "旅行邮票",
+        "布贴",
+        "棉布",
+        "travel",
+        "trip",
+        "fabric",
+        "cloth",
+        "cream",
+        "stamp",
+        "ticket"
+      ]
     },
     {
       "id": "stk_denim_stamp_03",
@@ -158,7 +379,31 @@
       "height": 562,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "3a9f9ee31f3ee760"
+      "sha256": "3a9f9ee31f3ee760",
+      "nameEn": "Sunset Orange Fabric Stamp",
+      "tags": [
+        "邮票",
+        "旅行",
+        "织物",
+        "布艺",
+        "橙色",
+        "暖色",
+        "复古",
+        "标签",
+        "票据"
+      ],
+      "aliases": [
+        "橙色邮票",
+        "落日邮票",
+        "布贴",
+        "日落",
+        "sunset",
+        "orange",
+        "fabric",
+        "stamp",
+        "travel",
+        "ticket"
+      ]
     },
     {
       "id": "stk_denim_stamp_04",
@@ -171,7 +416,31 @@
       "height": 636,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "235670c3a492be71"
+      "sha256": "235670c3a492be71",
+      "nameEn": "Light Blue Fabric Barcode Stamp",
+      "tags": [
+        "邮票",
+        "条码",
+        "织物",
+        "布艺",
+        "蓝色",
+        "浅蓝",
+        "复古",
+        "标签",
+        "票据"
+      ],
+      "aliases": [
+        "蓝布邮票",
+        "条形码",
+        "布艺标签",
+        "牛仔",
+        "light blue",
+        "sky blue",
+        "fabric",
+        "barcode",
+        "stamp",
+        "ticket"
+      ]
     },
     {
       "id": "stk_denim_stamp_05",
@@ -184,7 +453,32 @@
       "height": 633,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "5af61f22d6012ed1"
+      "sha256": "5af61f22d6012ed1",
+      "nameEn": "Oatmeal Fabric Travel Stamp",
+      "tags": [
+        "邮票",
+        "旅行",
+        "织物",
+        "布艺",
+        "燕麦色",
+        "米色",
+        "复古",
+        "标签",
+        "票据"
+      ],
+      "aliases": [
+        "燕麦邮票",
+        "米黄邮票",
+        "布贴",
+        "亚麻",
+        "oatmeal",
+        "beige",
+        "linen",
+        "fabric",
+        "travel",
+        "stamp",
+        "ticket"
+      ]
     },
     {
       "id": "stk_cd_disc",
@@ -197,7 +491,32 @@
       "height": 208,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "2e2364dfdb736ed5"
+      "sha256": "2e2364dfdb736ed5",
+      "nameEn": "Retro CD Disc",
+      "tags": [
+        "光盘",
+        "音乐",
+        "数码",
+        "塑料",
+        "金属",
+        "银色",
+        "复古",
+        "Y2K",
+        "装饰"
+      ],
+      "aliases": [
+        "CD",
+        "唱片",
+        "碟片",
+        "镭射盘",
+        "千禧",
+        "disc",
+        "cd",
+        "music",
+        "retro",
+        "y2k",
+        "silver"
+      ]
     },
     {
       "id": "stk_ice_cream",
@@ -210,7 +529,30 @@
       "height": 263,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "7307efbac49dbac8"
+      "sha256": "7307efbac49dbac8",
+      "nameEn": "Ice Cream Cone",
+      "tags": [
+        "美食",
+        "甜品",
+        "冰淇淋",
+        "夏日",
+        "复古",
+        "彩色",
+        "装饰"
+      ],
+      "aliases": [
+        "甜筒",
+        "雪糕",
+        "冰激凌",
+        "冷饮",
+        "夏天",
+        "ice cream",
+        "cone",
+        "gelato",
+        "summer",
+        "sweet",
+        "dessert"
+      ]
     },
     {
       "id": "stk_rubber_duck",
@@ -223,7 +565,29 @@
       "height": 143,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "ff829eb33eb69cef"
+      "sha256": "ff829eb33eb69cef",
+      "nameEn": "Yellow Rubber Duck",
+      "tags": [
+        "玩具",
+        "动物",
+        "鸭子",
+        "塑料",
+        "黄色",
+        "可爱",
+        "复古",
+        "装饰"
+      ],
+      "aliases": [
+        "小鸭",
+        "鸭鸭",
+        "橡皮鸭",
+        "洗澡鸭",
+        "duck",
+        "rubber duck",
+        "toy",
+        "yellow",
+        "cute"
+      ]
     },
     {
       "id": "stk_gingham_bow",
@@ -236,7 +600,32 @@
       "height": 119,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "aefb74cc76d37db6"
+      "sha256": "aefb74cc76d37db6",
+      "nameEn": "Blue Gingham Bow",
+      "tags": [
+        "蝴蝶结",
+        "格纹",
+        "织物",
+        "布艺",
+        "蓝色",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "格子蝴蝶结",
+        "蓝白格",
+        "布艺蝴蝶结",
+        "发夹",
+        "丝带",
+        "gingham",
+        "plaid",
+        "check",
+        "bow",
+        "ribbon",
+        "blue",
+        "fabric"
+      ]
     },
     {
       "id": "stk_goldfish",
@@ -249,7 +638,29 @@
       "height": 156,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "4e6c51618a9e9d5d"
+      "sha256": "4e6c51618a9e9d5d",
+      "nameEn": "Little Red Goldfish",
+      "tags": [
+        "动物",
+        "鱼",
+        "金鱼",
+        "红色",
+        "橙色",
+        "夏日",
+        "复古",
+        "装饰"
+      ],
+      "aliases": [
+        "小鱼",
+        "红鱼",
+        "金鱼",
+        "水族",
+        "goldfish",
+        "fish",
+        "red",
+        "summer",
+        "animal"
+      ]
     },
     {
       "id": "stk_button_01",
@@ -262,7 +673,30 @@
       "height": 222,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "db25e7ee05d2221a"
+      "sha256": "db25e7ee05d2221a",
+      "nameEn": "Striped Brown Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "塑料",
+        "木纹",
+        "棕色",
+        "条纹",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "棕扣",
+        "条纹扣",
+        "衣扣",
+        "缝纫",
+        "button",
+        "brown",
+        "striped",
+        "sewing",
+        "vintage"
+      ]
     },
     {
       "id": "stk_button_02",
@@ -275,7 +709,30 @@
       "height": 109,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "160d9fb3d121a9cf"
+      "sha256": "160d9fb3d121a9cf",
+      "nameEn": "Pink Polka Dot Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "塑料",
+        "粉色",
+        "波点",
+        "可爱",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "粉扣",
+        "圆点扣",
+        "波点扣",
+        "衣扣",
+        "button",
+        "pink",
+        "polka",
+        "dot",
+        "cute"
+      ]
     },
     {
       "id": "stk_button_03",
@@ -288,7 +745,29 @@
       "height": 93,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "b7a238a1994205d8"
+      "sha256": "b7a238a1994205d8",
+      "nameEn": "Soft Pink Round Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "塑料",
+        "粉色",
+        "浅粉",
+        "圆形",
+        "简约",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "粉扣",
+        "小圆扣",
+        "樱花粉扣",
+        "衣扣",
+        "button",
+        "pink",
+        "round",
+        "pastel"
+      ]
     },
     {
       "id": "stk_button_04",
@@ -301,7 +780,30 @@
       "height": 121,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "be8e6d480a36052a"
+      "sha256": "be8e6d480a36052a",
+      "nameEn": "Floral Brown Center Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "植物",
+        "花朵",
+        "塑料",
+        "棕色",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "花扣",
+        "小花扣子",
+        "花瓣扣",
+        "衣扣",
+        "button",
+        "flower",
+        "floral",
+        "brown",
+        "vintage"
+      ]
     },
     {
       "id": "stk_button_05",
@@ -314,7 +816,30 @@
       "height": 134,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "0a5753a82f440ea9"
+      "sha256": "0a5753a82f440ea9",
+      "nameEn": "Cream Heart Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "爱心",
+        "塑料",
+        "米白",
+        "奶油色",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "心形扣",
+        "爱心扣",
+        "白扣",
+        "心扣",
+        "button",
+        "heart",
+        "cream",
+        "white",
+        "love"
+      ]
     },
     {
       "id": "stk_button_06",
@@ -327,7 +852,30 @@
       "height": 125,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "185e1412d274ca42"
+      "sha256": "185e1412d274ca42",
+      "nameEn": "Magenta Print Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "印花",
+        "塑料",
+        "粉色",
+        "玫粉",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "玫红扣",
+        "碎花扣",
+        "粉扣",
+        "衣扣",
+        "button",
+        "magenta",
+        "pink",
+        "print",
+        "floral"
+      ]
     },
     {
       "id": "stk_button_07",
@@ -340,7 +888,29 @@
       "height": 121,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "0c41c2fc5123b261"
+      "sha256": "0c41c2fc5123b261",
+      "nameEn": "Butter Yellow Star Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "星星",
+        "塑料",
+        "黄色",
+        "鹅黄",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "星形扣",
+        "黄扣",
+        "星星扣",
+        "五角星",
+        "button",
+        "star",
+        "yellow",
+        "butter"
+      ]
     },
     {
       "id": "stk_button_08",
@@ -353,7 +923,29 @@
       "height": 121,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "5c7491b798df2e16"
+      "sha256": "5c7491b798df2e16",
+      "nameEn": "Cocoa Polka Dot Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "塑料",
+        "棕色",
+        "波点",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "可可扣",
+        "棕色波点扣",
+        "咖啡色扣",
+        "圆点扣",
+        "button",
+        "cocoa",
+        "brown",
+        "polka",
+        "dot"
+      ]
     },
     {
       "id": "stk_button_09",
@@ -366,7 +958,31 @@
       "height": 129,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "618cff564fe59829"
+      "sha256": "618cff564fe59829",
+      "nameEn": "Pale Pink Petal Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "植物",
+        "花朵",
+        "塑料",
+        "粉色",
+        "淡粉",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "花瓣扣",
+        "粉花扣",
+        "樱花扣",
+        "衣扣",
+        "button",
+        "petal",
+        "flower",
+        "pink",
+        "pastel"
+      ]
     },
     {
       "id": "stk_button_10",
@@ -379,7 +995,30 @@
       "height": 156,
       "version": "1.2.0",
       "license": "zine素材贴纸更新 (2026-12-26)",
-      "sha256": "c265349de397ef83"
+      "sha256": "c265349de397ef83",
+      "nameEn": "Pink Gingham Button",
+      "tags": [
+        "纽扣",
+        "扣子",
+        "格纹",
+        "织物",
+        "粉色",
+        "复古",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "格子扣",
+        "粉格扣",
+        "布包扣",
+        "衣扣",
+        "button",
+        "gingham",
+        "plaid",
+        "check",
+        "pink",
+        "fabric"
+      ]
     },
     {
       "id": "pixel_sun_smile",
@@ -392,7 +1031,30 @@
       "height": 345,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "5280d4ab62150d37"
+      "sha256": "5280d4ab62150d37",
+      "nameEn": "Pixel Smiling Sun",
+      "tags": [
+        "太阳",
+        "笑脸",
+        "像素",
+        "黄色",
+        "夏日",
+        "天气",
+        "可爱",
+        "装饰"
+      ],
+      "aliases": [
+        "小太阳",
+        "像素太阳",
+        "阳光",
+        "微笑",
+        "pixel",
+        "sun",
+        "smile",
+        "smiley",
+        "yellow",
+        "summer"
+      ]
     },
     {
       "id": "pixel_palm",
@@ -405,7 +1067,33 @@
       "height": 383,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "e201054bb1de15ee"
+      "sha256": "e201054bb1de15ee",
+      "nameEn": "Pixel Palm Tree",
+      "tags": [
+        "植物",
+        "树",
+        "椰子树",
+        "像素",
+        "绿色",
+        "夏日",
+        "海岛",
+        "旅行",
+        "装饰"
+      ],
+      "aliases": [
+        "棕榈树",
+        "椰树",
+        "热带",
+        "海边",
+        "度假",
+        "pixel",
+        "palm",
+        "tree",
+        "plant",
+        "green",
+        "tropical",
+        "summer"
+      ]
     },
     {
       "id": "pixel_flower",
@@ -418,7 +1106,29 @@
       "height": 344,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "b20da81d127784d7"
+      "sha256": "b20da81d127784d7",
+      "nameEn": "Pixel Hibiscus Flower",
+      "tags": [
+        "植物",
+        "花朵",
+        "像素",
+        "粉色",
+        "彩色",
+        "夏日",
+        "装饰"
+      ],
+      "aliases": [
+        "像素花",
+        "扶桑花",
+        "小花",
+        "花瓣",
+        "pixel",
+        "flower",
+        "hibiscus",
+        "plant",
+        "floral",
+        "pink"
+      ]
     },
     {
       "id": "pixel_sunburst",
@@ -431,7 +1141,28 @@
       "height": 333,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "6c20b325814d7579"
+      "sha256": "6c20b325814d7579",
+      "nameEn": "Pixel Sunburst Star",
+      "tags": [
+        "星星",
+        "光芒",
+        "像素",
+        "黄色",
+        "彩色",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "闪光星",
+        "像素星",
+        "星芒",
+        "四角星",
+        "pixel",
+        "star",
+        "sunburst",
+        "sparkle",
+        "burst"
+      ]
     },
     {
       "id": "pixel_coconut",
@@ -444,7 +1175,31 @@
       "height": 346,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "7d62b4ccc7efa49b"
+      "sha256": "7d62b4ccc7efa49b",
+      "nameEn": "Pixel Coconut Drink",
+      "tags": [
+        "饮品",
+        "美食",
+        "椰子",
+        "像素",
+        "绿色",
+        "棕色",
+        "夏日",
+        "度假",
+        "装饰"
+      ],
+      "aliases": [
+        "椰青",
+        "椰汁",
+        "饮料",
+        "海岛",
+        "夏天",
+        "pixel",
+        "coconut",
+        "drink",
+        "summer",
+        "tropical"
+      ]
     },
     {
       "id": "pixel_moon",
@@ -457,7 +1212,27 @@
       "height": 308,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "52e0e1375cade1cf"
+      "sha256": "52e0e1375cade1cf",
+      "nameEn": "Pixel Crescent Moon",
+      "tags": [
+        "月亮",
+        "夜空",
+        "像素",
+        "黄色",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "弯月",
+        "月牙",
+        "像素月亮",
+        "夜晚",
+        "pixel",
+        "moon",
+        "crescent",
+        "night",
+        "yellow"
+      ]
     },
     {
       "id": "pixel_star_pink",
@@ -470,7 +1245,26 @@
       "height": 256,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "2036fdc73047ffa9"
+      "sha256": "2036fdc73047ffa9",
+      "nameEn": "Pixel Coral Pink Star",
+      "tags": [
+        "星星",
+        "像素",
+        "粉色",
+        "珊瑚色",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "粉星",
+        "珊瑚星",
+        "五角星",
+        "pixel",
+        "star",
+        "pink",
+        "coral"
+      ]
     },
     {
       "id": "pixel_heart_mint",
@@ -483,7 +1277,27 @@
       "height": 226,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "0368030e81301e62"
+      "sha256": "0368030e81301e62",
+      "nameEn": "Pixel Mint Heart",
+      "tags": [
+        "爱心",
+        "像素",
+        "绿色",
+        "薄荷绿",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "绿心",
+        "薄荷心",
+        "心形",
+        "pixel",
+        "heart",
+        "mint",
+        "green",
+        "love"
+      ]
     },
     {
       "id": "pixel_smiley_yellow",
@@ -496,7 +1310,29 @@
       "height": 228,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "224b2ae4c850ac77"
+      "sha256": "224b2ae4c850ac77",
+      "nameEn": "Pixel Yellow Smiley",
+      "tags": [
+        "笑脸",
+        "表情",
+        "像素",
+        "黄色",
+        "可爱",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "微笑",
+        "开心",
+        "表情包",
+        "emoji",
+        "pixel",
+        "smiley",
+        "smile",
+        "face",
+        "yellow",
+        "happy"
+      ]
     },
     {
       "id": "pixel_circle_cyan",
@@ -509,7 +1345,29 @@
       "height": 228,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "348b39bff4dfbd3c"
+      "sha256": "348b39bff4dfbd3c",
+      "nameEn": "Pixel Cyan Ring",
+      "tags": [
+        "几何",
+        "圆环",
+        "像素",
+        "蓝色",
+        "青色",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "圆圈",
+        "像素圆",
+        "蓝环",
+        "图形",
+        "pixel",
+        "circle",
+        "ring",
+        "cyan",
+        "blue",
+        "shape"
+      ]
     },
     {
       "id": "pixel_triangle_pink",
@@ -522,7 +1380,26 @@
       "height": 238,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "68488afe8070b8ba"
+      "sha256": "68488afe8070b8ba",
+      "nameEn": "Pixel Pink Triangle",
+      "tags": [
+        "几何",
+        "三角",
+        "像素",
+        "粉色",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "三角形",
+        "图形",
+        "粉三角",
+        "pixel",
+        "triangle",
+        "pink",
+        "shape",
+        "geometric"
+      ]
     },
     {
       "id": "pixel_heart_outline",
@@ -535,7 +1412,26 @@
       "height": 234,
       "version": "1.0.0",
       "license": "贴纸图片",
-      "sha256": "792d0e48e4b24993"
+      "sha256": "792d0e48e4b24993",
+      "nameEn": "Pixel Outline Heart",
+      "tags": [
+        "爱心",
+        "线条",
+        "像素",
+        "描边",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "空心爱心",
+        "心形",
+        "像素心",
+        "pixel",
+        "heart",
+        "outline",
+        "line",
+        "love"
+      ]
     },
     {
       "id": "neon_cat",
@@ -548,7 +1444,29 @@
       "height": 270,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "f6d42297ee77cd97"
+      "sha256": "f6d42297ee77cd97",
+      "nameEn": "Neon Cat",
+      "tags": [
+        "动物",
+        "猫",
+        "宠物",
+        "霓虹",
+        "线条",
+        "彩色",
+        "可爱",
+        "装饰"
+      ],
+      "aliases": [
+        "小猫",
+        "猫咪",
+        "喵星人",
+        "宠物",
+        "neon",
+        "cat",
+        "kitty",
+        "pet",
+        "animal"
+      ]
     },
     {
       "id": "neon_dog",
@@ -561,7 +1479,29 @@
       "height": 274,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "72e0a253bc0631c3"
+      "sha256": "72e0a253bc0631c3",
+      "nameEn": "Neon Dog",
+      "tags": [
+        "动物",
+        "狗",
+        "宠物",
+        "霓虹",
+        "线条",
+        "彩色",
+        "可爱",
+        "装饰"
+      ],
+      "aliases": [
+        "小狗",
+        "狗狗",
+        "汪星人",
+        "宠物",
+        "neon",
+        "dog",
+        "puppy",
+        "pet",
+        "animal"
+      ]
     },
     {
       "id": "neon_camera",
@@ -574,7 +1514,27 @@
       "height": 259,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "92ea61e2e345da0b"
+      "sha256": "92ea61e2e345da0b",
+      "nameEn": "Neon Camera",
+      "tags": [
+        "相机",
+        "摄影",
+        "霓虹",
+        "线条",
+        "彩色",
+        "复古",
+        "装饰"
+      ],
+      "aliases": [
+        "照相机",
+        "拍立得",
+        "胶片机",
+        "拍照",
+        "neon",
+        "camera",
+        "photo",
+        "photography"
+      ]
     },
     {
       "id": "neon_bird",
@@ -587,7 +1547,25 @@
       "height": 288,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "0d6c0f70acb4c99c"
+      "sha256": "0d6c0f70acb4c99c",
+      "nameEn": "Neon Bird",
+      "tags": [
+        "动物",
+        "鸟",
+        "霓虹",
+        "线条",
+        "彩色",
+        "可爱",
+        "装饰"
+      ],
+      "aliases": [
+        "小鸟",
+        "飞鸟",
+        "鸽子",
+        "neon",
+        "bird",
+        "animal"
+      ]
     },
     {
       "id": "neon_airplane",
@@ -600,7 +1578,28 @@
       "height": 309,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "8fc35089d4270e8f"
+      "sha256": "8fc35089d4270e8f",
+      "nameEn": "Neon Airplane",
+      "tags": [
+        "旅行",
+        "交通",
+        "飞机",
+        "霓虹",
+        "线条",
+        "彩色",
+        "装饰"
+      ],
+      "aliases": [
+        "客机",
+        "飞行",
+        "旅游",
+        "出游",
+        "neon",
+        "airplane",
+        "plane",
+        "flight",
+        "travel"
+      ]
     },
     {
       "id": "neon_leaf",
@@ -613,7 +1612,30 @@
       "height": 235,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "da983f4108c4e2c4"
+      "sha256": "da983f4108c4e2c4",
+      "nameEn": "Neon Leaf",
+      "tags": [
+        "植物",
+        "树叶",
+        "自然",
+        "霓虹",
+        "线条",
+        "绿色",
+        "彩色",
+        "装饰"
+      ],
+      "aliases": [
+        "叶子",
+        "绿叶",
+        "叶片",
+        "森林",
+        "neon",
+        "leaf",
+        "leaves",
+        "plant",
+        "nature",
+        "green"
+      ]
     },
     {
       "id": "neon_coffee",
@@ -626,7 +1648,29 @@
       "height": 340,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "8d6023567849ec7a"
+      "sha256": "8d6023567849ec7a",
+      "nameEn": "Neon Coffee Cup",
+      "tags": [
+        "饮品",
+        "咖啡",
+        "美食",
+        "霓虹",
+        "线条",
+        "彩色",
+        "日常",
+        "装饰"
+      ],
+      "aliases": [
+        "咖啡杯",
+        "拿铁",
+        "下午茶",
+        "探店",
+        "neon",
+        "coffee",
+        "cafe",
+        "cup",
+        "drink"
+      ]
     },
     {
       "id": "neon_envelope",
@@ -639,7 +1683,29 @@
       "height": 259,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "0a3dbee216677f71"
+      "sha256": "0a3dbee216677f71",
+      "nameEn": "Neon Envelope",
+      "tags": [
+        "信封",
+        "书信",
+        "文具",
+        "霓虹",
+        "线条",
+        "彩色",
+        "票据",
+        "装饰"
+      ],
+      "aliases": [
+        "信件",
+        "情书",
+        "邮件",
+        "明信片",
+        "neon",
+        "envelope",
+        "letter",
+        "mail",
+        "note"
+      ]
     },
     {
       "id": "label_weekly_vlog",
@@ -652,7 +1718,30 @@
       "height": 152,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "ac3a9abfdf8ca5c0"
+      "sha256": "ac3a9abfdf8ca5c0",
+      "nameEn": "WEEKLY VLOG Purple Label",
+      "tags": [
+        "标签",
+        "票据",
+        "文字",
+        "纸张",
+        "紫色",
+        "杂志",
+        "手账",
+        "装饰"
+      ],
+      "aliases": [
+        "紫签",
+        "vlog",
+        "weekly",
+        "周记",
+        "日记",
+        "胶带",
+        "label",
+        "tag",
+        "purple",
+        "ticket"
+      ]
     },
     {
       "id": "label_heart_barcode",
@@ -665,7 +1754,28 @@
       "height": 238,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "65c9fa62990c7338"
+      "sha256": "65c9fa62990c7338",
+      "nameEn": "Feeling My Heart Barcode Label",
+      "tags": [
+        "标签",
+        "票据",
+        "条码",
+        "爱心",
+        "纸张",
+        "复古",
+        "手账",
+        "装饰"
+      ],
+      "aliases": [
+        "条码签",
+        "条形码",
+        "heart",
+        "feeling",
+        "barcode",
+        "label",
+        "ticket",
+        "tag"
+      ]
     },
     {
       "id": "label_follow_green",
@@ -678,7 +1788,28 @@
       "height": 238,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "6f4b7c216f05f3b7"
+      "sha256": "6f4b7c216f05f3b7",
+      "nameEn": "Follow Your Forest Green Label",
+      "tags": [
+        "标签",
+        "票据",
+        "纸张",
+        "绿色",
+        "森系",
+        "自然",
+        "手账",
+        "装饰"
+      ],
+      "aliases": [
+        "绿签",
+        "森系",
+        "follow",
+        "green",
+        "forest",
+        "label",
+        "tag",
+        "ticket"
+      ]
     },
     {
       "id": "label_trip_cream",
@@ -691,7 +1822,30 @@
       "height": 270,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "66538b4b721dfcc7"
+      "sha256": "66538b4b721dfcc7",
+      "nameEn": "Trip Cream Stamp Label",
+      "tags": [
+        "邮票",
+        "标签",
+        "票据",
+        "旅行",
+        "纸张",
+        "米白",
+        "白色",
+        "复古"
+      ],
+      "aliases": [
+        "白签",
+        "旅行邮票",
+        "旅游",
+        "trip",
+        "travel",
+        "cream",
+        "white",
+        "stamp",
+        "label",
+        "ticket"
+      ]
     },
     {
       "id": "label_travel_orange",
@@ -704,7 +1858,30 @@
       "height": 270,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "9800a86aa675fd51"
+      "sha256": "9800a86aa675fd51",
+      "nameEn": "Sunset Orange Travel Stamp",
+      "tags": [
+        "邮票",
+        "标签",
+        "票据",
+        "旅行",
+        "纸张",
+        "橙色",
+        "暖色",
+        "复古"
+      ],
+      "aliases": [
+        "橙签",
+        "落日橙",
+        "日落",
+        "旅游",
+        "travel",
+        "trip",
+        "orange",
+        "sunset",
+        "stamp",
+        "ticket"
+      ]
     },
     {
       "id": "label_travel_blue",
@@ -717,7 +1894,30 @@
       "height": 270,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "f417bbcefdf4a7a9"
+      "sha256": "f417bbcefdf4a7a9",
+      "nameEn": "Sky Blue Barcode Travel Stamp",
+      "tags": [
+        "邮票",
+        "标签",
+        "票据",
+        "条码",
+        "旅行",
+        "纸张",
+        "蓝色",
+        "复古"
+      ],
+      "aliases": [
+        "蓝签",
+        "晴空蓝",
+        "条形码",
+        "旅游",
+        "travel",
+        "blue",
+        "sky",
+        "barcode",
+        "stamp",
+        "ticket"
+      ]
     },
     {
       "id": "label_solotrip_yellow",
@@ -730,7 +1930,30 @@
       "height": 114,
       "version": "1.1.0",
       "license": "贴纸图片",
-      "sha256": "4e20e983cf2a86fb"
+      "sha256": "4e20e983cf2a86fb",
+      "nameEn": "MY SOLOTRIP Yellow Label",
+      "tags": [
+        "标签",
+        "票据",
+        "旅行",
+        "文字",
+        "纸张",
+        "黄色",
+        "手账",
+        "装饰"
+      ],
+      "aliases": [
+        "黄签",
+        "独旅",
+        "solo",
+        "trip",
+        "solotrip",
+        "travel",
+        "yellow",
+        "label",
+        "tag",
+        "ticket"
+      ]
     },
     {
       "id": "badge_01_cyan",
@@ -743,7 +1966,32 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "41420e56c981b591"
+      "sha256": "41420e56c981b591",
+      "nameEn": "01 Cyan Round Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "蓝色",
+        "青色",
+        "扁平",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "01",
+        "编号",
+        "序号",
+        "晴蓝",
+        "圆形章",
+        "badge",
+        "number",
+        "cyan",
+        "blue",
+        "round",
+        "stamp"
+      ]
     },
     {
       "id": "badge_22_yellow",
@@ -756,7 +2004,31 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "69008bcc3e2619af"
+      "sha256": "69008bcc3e2619af",
+      "nameEn": "22 Lemon Yellow Round Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "黄色",
+        "柠檬黄",
+        "扁平",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "22",
+        "编号",
+        "序号",
+        "黄章",
+        "badge",
+        "number",
+        "yellow",
+        "lemon",
+        "round",
+        "stamp"
+      ]
     },
     {
       "id": "badge_99_coral",
@@ -769,7 +2041,31 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "8fdf51adfa684603"
+      "sha256": "8fdf51adfa684603",
+      "nameEn": "99 Coral Pink Round Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "粉色",
+        "珊瑚粉",
+        "扁平",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "99",
+        "编号",
+        "序号",
+        "粉章",
+        "badge",
+        "number",
+        "coral",
+        "pink",
+        "round",
+        "stamp"
+      ]
     },
     {
       "id": "badge_05_green",
@@ -782,7 +2078,31 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "97c7779e5c5a213e"
+      "sha256": "97c7779e5c5a213e",
+      "nameEn": "05 Mint Green Round Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "绿色",
+        "薄荷绿",
+        "扁平",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "05",
+        "编号",
+        "序号",
+        "绿章",
+        "badge",
+        "number",
+        "green",
+        "mint",
+        "round",
+        "stamp"
+      ]
     },
     {
       "id": "badge_45_purple",
@@ -795,7 +2115,31 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "89fcc65f6f935059"
+      "sha256": "89fcc65f6f935059",
+      "nameEn": "45 Lavender Purple Round Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "紫色",
+        "香芋紫",
+        "扁平",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "45",
+        "编号",
+        "序号",
+        "紫章",
+        "badge",
+        "number",
+        "purple",
+        "lavender",
+        "round",
+        "stamp"
+      ]
     },
     {
       "id": "badge_01_ring",
@@ -808,7 +2152,30 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "75dbc409fee4e570"
+      "sha256": "75dbc409fee4e570",
+      "nameEn": "01 Blue Ring Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "蓝色",
+        "白色",
+        "线条",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "01",
+        "蓝圈",
+        "白底章",
+        "编号",
+        "badge",
+        "number",
+        "ring",
+        "blue",
+        "white"
+      ]
     },
     {
       "id": "badge_07_ring",
@@ -821,7 +2188,30 @@
       "height": 164,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "14d1d54f43ab3378"
+      "sha256": "14d1d54f43ab3378",
+      "nameEn": "07 Yellow Ring Badge",
+      "tags": [
+        "徽章",
+        "数字",
+        "圆章",
+        "标签",
+        "黄色",
+        "白色",
+        "线条",
+        "边角",
+        "装饰"
+      ],
+      "aliases": [
+        "07",
+        "黄圈",
+        "白底章",
+        "编号",
+        "badge",
+        "number",
+        "ring",
+        "yellow",
+        "white"
+      ]
     },
     {
       "id": "deco_dots_stars_vivid",
@@ -834,7 +2224,32 @@
       "height": 1296,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "0bfa2ad66d3d0dbc"
+      "sha256": "0bfa2ad66d3d0dbc",
+      "nameEn": "Vivid Stars & Dots Overlay",
+      "tags": [
+        "全屏",
+        "星点",
+        "星星",
+        "圆点",
+        "网格",
+        "彩色",
+        "鲜艳",
+        "装饰"
+      ],
+      "aliases": [
+        "彩色星点",
+        "星星波点",
+        "满屏",
+        "遮罩",
+        "stars",
+        "dots",
+        "vivid",
+        "colorful",
+        "grid",
+        "overlay",
+        "pattern",
+        "fullscreen"
+      ]
     },
     {
       "id": "deco_dots_stars_pastel",
@@ -847,7 +2262,34 @@
       "height": 1016,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "640e09fb2b4b3908"
+      "sha256": "640e09fb2b4b3908",
+      "nameEn": "Pastel Stars & Dots Overlay",
+      "tags": [
+        "全屏",
+        "星点",
+        "星星",
+        "圆点",
+        "网格",
+        "柔和",
+        "马卡龙",
+        "彩色",
+        "装饰"
+      ],
+      "aliases": [
+        "柔和星点",
+        "淡彩",
+        "浅色星点",
+        "满屏",
+        "遮罩",
+        "stars",
+        "dots",
+        "pastel",
+        "soft",
+        "grid",
+        "overlay",
+        "pattern",
+        "fullscreen"
+      ]
     },
     {
       "id": "deco_polka_vivid",
@@ -860,7 +2302,31 @@
       "height": 551,
       "version": "1.0.0",
       "license": "贴纸文件.ai",
-      "sha256": "d548f6b80d50f899"
+      "sha256": "d548f6b80d50f899",
+      "nameEn": "Vivid Polka Dots Overlay",
+      "tags": [
+        "全屏",
+        "波点",
+        "圆点",
+        "彩色",
+        "复古",
+        "鲜艳",
+        "装饰"
+      ],
+      "aliases": [
+        "彩色波点",
+        "大波点",
+        "圆点阵列",
+        "满屏",
+        "遮罩",
+        "polka",
+        "dots",
+        "vivid",
+        "colorful",
+        "overlay",
+        "pattern",
+        "fullscreen"
+      ]
     }
   ]
 }

@@ -28,6 +28,35 @@ export function isFullscreenStickerId(stickerId?: string): boolean {
   return STICKER_MAP.get(stickerId)?.category === "fullscreen";
 }
 
+const STICKER_SEARCH_HAYSTACK = new Map<string, string>(
+  STICKERS_CATALOG.map((item) => [
+    item.id,
+    [
+      item.name,
+      item.nameEn ?? "",
+      item.id,
+      ...(item.tags ?? []),
+      ...(item.aliases ?? []),
+    ]
+      .join(" ")
+      .toLowerCase(),
+  ])
+);
+
+export function tokenizeStickerQuery(rawQuery: string): string[] {
+  return rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+export function matchesStickerQuery(sticker: StickerMeta, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  const haystack =
+    STICKER_SEARCH_HAYSTACK.get(sticker.id) ??
+    [sticker.name, sticker.nameEn ?? "", sticker.id, ...(sticker.tags ?? []), ...(sticker.aliases ?? [])]
+      .join(" ")
+      .toLowerCase();
+  return tokens.every((tok) => haystack.includes(tok));
+}
+
 export const FILTERS_CATALOG: FilterMeta[] = [
   {
     id: "original",
