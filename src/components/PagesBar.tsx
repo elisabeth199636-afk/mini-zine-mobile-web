@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Copy, GripVertical, Plus, Trash2, Layers } from "lucide-react";
+import { useMobile } from "../features/editor/mobile";
+import { ChevronLeft, ChevronRight, Copy, GripVertical, Plus, Trash2, Layers } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type { AspectRatio, ZinePage } from "../types/zine";
 
@@ -30,6 +31,13 @@ export const PagesBar: React.FC<PagesBarProps> = ({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const spec = ASPECT_SPECS[aspectRatio];
+  const mobile = useMobile();
+  const activeRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (mobile) {
+      activeRef.current?.scrollIntoView({block:"nearest", inline:"nearest"});
+    }
+  }, [activePageId, mobile, pages.length]);
   const thumbH = 38;
   const thumbW = Math.round((spec.logicalWidth / spec.logicalHeight) * thumbH);
 
@@ -98,7 +106,9 @@ export const PagesBar: React.FC<PagesBarProps> = ({
           return (
             <div
               key={p.id}
-              draggable={!busy}
+              ref={active ? activeRef : undefined}
+              aria-current={active ? "page" : undefined}
+              draggable={!busy && !mobile}
               onDragStart={(e) => {
                 setDragFromIdx(idx);
                 e.dataTransfer.effectAllowed = "move";
@@ -210,6 +220,18 @@ export const PagesBar: React.FC<PagesBarProps> = ({
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
+                {mobile && active && idx > 0 && (
+                  <button className="btn btn-ghost btn-icon-sm" disabled={busy}
+                    aria-label="前移此页" onClick={() => onReorderPages(idx, idx - 1)}>
+                    <ChevronLeft size={15} />
+                  </button>
+                )}
+                {mobile && active && idx < pages.length - 1 && (
+                  <button className="btn btn-ghost btn-icon-sm" disabled={busy}
+                    aria-label="后移此页" onClick={() => onReorderPages(idx, idx + 1)}>
+                    <ChevronRight size={15} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-ghost btn-icon-sm"

@@ -1,3 +1,4 @@
+import { useMobile, usePinch } from "../features/editor/mobile";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -235,6 +236,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     page: ZinePage;
     transform: PhotoTransform;
   } | null>(null);
+  const mobile = useMobile();
+  const [sheet, setSheet] = useState<"tools" | "layers" | null>(null);
   const [zoom, setZoom] = useState<number>(0.55);
   const [autoFit, setAutoFit] = useState<boolean>(true);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
@@ -367,17 +370,26 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     }
   }, [activePageId, clearPaperSwitchNotice]);
 
+  useEffect(() => { setSheet(null); setAutoFit(true); }, [mobile]);
+  useEffect(() => {
+    if (sheet === "layers" && selectedLayerId) {
+      document.querySelector(".editor aside textarea")?.scrollIntoView({block:"center"});
+    }
+  }, [sheet, selectedLayerId]);
+  const trying = Boolean(normalDraft || fullscreenDraft);
+  useEffect(() => { if (trying) setSheet(null); }, [trying]);
+
   // Fit canvas to viewport automatically (only when autoFit is enabled; never resets manual zoom on tab switches)
   const recomputeFitZoom = useCallback(() => {
     const el = canvasHostRef.current;
     if (!el) return;
-    const padW = 96;
-    const padH = 96;
-    const availW = Math.max(240, el.clientWidth - padW);
-    const availH = Math.max(240, el.clientHeight - padH);
+    const padW = mobile ? 44 : 96;
+    const padH = mobile ? 44 : 96;
+    const availW = Math.max(mobile ? 64 : 240, el.clientWidth - padW);
+    const availH = Math.max(mobile ? 64 : 240, el.clientHeight - padH);
     const fit = Math.min(availW / spec.logicalWidth, availH / spec.logicalHeight, 1.0);
-    setZoom(Math.max(0.2, Math.round(fit * 100) / 100));
-  }, [spec.logicalWidth, spec.logicalHeight]);
+    setZoom(Math.max(mobile ? 0.05 : 0.2, Math.round(fit * 100) / 100));
+  }, [mobile, spec.logicalWidth, spec.logicalHeight]);
 
   useEffect(() => {
     if (!autoFit) return;
@@ -661,6 +673,22 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     },
     [applyPageChange]
   );
+
+  const pinchSlot = mobile && selectedLayer?.type === "photoSlot" &&
+    (fineCropSlotId || photoEditMode === "content" || isLayerEffectivelyLocked(selectedLayer))
+    ? selectedLayer : null;
+  const pinchAsset = pinchSlot && assets.find(asset => asset.id === pinchSlot.assetId);
+  const pinchPreview = usePinch(canvasHostRef, mobile, zoom, setZoom, setAutoFit,
+    pinchSlot && pinchAsset ? {
+      slot: pinchSlot,
+      asset: pinchAsset,
+      cropping: Boolean(fineCropSlotId),
+      commit: photoTransform => handleUpdateLayer(pinchSlot.id, { photoTransform }, !fineCropSlotId),
+    } : null);
+  const canvasPage = pinchPreview ? {
+    ...activePage,
+    layers: activePage.layers.map(layer => layer.id === pinchPreview.id ? pinchPreview : layer),
+  } : activePage;
 
   const handleDeleteLayerById = useCallback(
     (layerId: string, viaKeyboard = false) => {
@@ -1400,6 +1428,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     }
     const saved = await onImportFiles(valid);
     if (saved[0]) {
+      setSheet(null);
       assignAssetToSlot(saved[0].id, "original");
       if (saved.length > 1) {
         notify("info", `已插入第 1 张，其余 ${saved.length - 1} 张已存入本页照片池中`);
@@ -1443,6 +1472,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       layers: [...cur.layers, newText],
     }));
     setSelectedLayerId(newId);
+    if (mobile) setSheet("layers");
   };
 
   const handleDuplicateLayerById = useCallback(
@@ -1522,7 +1552,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   }, [activePage]);
 
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}>
+    <div className="editor" data-sheet={mobile ? sheet : null} style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}>
       <input
         ref={fileInputRef}
         type="file"
@@ -1558,7 +1588,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             disabled={explicitSaving}
             onClick={() => runWithDraftGuard("返回画册总览", () => flushBeforeNavigate(onSaveAndExit))}
           >
-            <ArrowLeft size={14} /> 返回总览
+            <ArrowLeft size={14} /> {mobile ? "返回" : "返回总览"}
           </button>
           <span style={{ width: 1, height: 16, background: "var(--border-hairline)", flexShrink: 0 }} />
           <span
@@ -1636,7 +1666,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               )
             }
           >
-            <Download size={14} /> 导出本页
+            <Download size={14} /> {mobile ? "导出" : "导出本页"}
           </button>
           <button
             className="btn btn-primary btn-sm btn-pill"
@@ -1650,6 +1680,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
       {/* Main 3-Column Editor */}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+        {mobile && sheet && <button className="dismiss" aria-label="收起面板" onClick={() => setSheet(null)} />}
         {/* Left Unified Creation Rail + Material Drawer */}
         <aside
           style={{
@@ -1686,13 +1717,13 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               ] as const
             ).map((item) => {
               const Icon = item.icon;
-              const active = toolTab === item.id;
+              const active = toolTab === item.id && (!mobile || sheet === "tools");
               return (
                 <button
                   key={item.id}
                   type="button"
                   data-testid={`left-tab-${item.id}`}
-                  onClick={() => setToolTab(item.id)}
+                  onClick={() => { setToolTab(item.id); if (mobile) setSheet(active ? null : "tools"); }}
                   style={{
                     display: "flex",
                     flexDirection: "column",
@@ -1758,27 +1789,31 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             )}
 
             {toolTab === "photo" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  拍摄与导入照片
+              <div className="photo-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="photo-heading" style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
+                  {mobile ? "添加照片" : "拍摄与导入照片"}
+                  {mobile && <button className="btn btn-ghost" onClick={() => setSheet(null)}>收起</button>}
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                <div className="photo-actions" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                   <button
                     className="btn btn-primary btn-sm"
-                    onClick={() => onOpenCameraForSlot(activePage.id, targetPhotoSlot?.id)}
+                    onClick={() => {
+                      setSheet(null);
+                      onOpenCameraForSlot(activePage.id, targetPhotoSlot?.id);
+                    }}
                   >
-                    <Camera size={14} /> 相机拍照
+                    <Camera size={mobile ? 25 : 14} /> 相机拍照
                   </button>
                   <button
                     className="btn btn-sm"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload size={14} /> 导入照片
+                    {mobile ? <ImageIcon size={25} /> : <Upload size={14} />} {mobile ? "从相册导入" : "导入照片"}
                   </button>
                 </div>
 
                 {/* State 2 contextual guidance: empty slots remaining */}
-                {pageGuidance.emptyPhotoSlotCount > 0 && (
+                {!mobile && pageGuidance.emptyPhotoSlotCount > 0 && (
                   <div
                     style={{
                       padding: 9,
@@ -1795,7 +1830,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 )}
 
                 {/* State 3 contextual guidance: photos filled -> lightweight next-step shortcut */}
-                {pageGuidance.filledPhotoCount > 0 && (
+                {!mobile && pageGuidance.filledPhotoCount > 0 && (
                   <div
                     style={{
                       padding: 9,
@@ -1847,7 +1882,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   </div>
                 )}
 
-                {targetPhotoSlot ? (
+                {mobile ? (
+                  <div className="photo-hint">
+                    {targetPhotoSlot?.assetId ? "选取照片将替换当前图片" : "支持多选，第一张放入画布，其余保存在本画册"}
+                  </div>
+                ) : targetPhotoSlot ? (
                   <div
                     style={{
                       padding: 8,
@@ -1876,11 +1915,11 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 )}
 
                 <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginTop: 4 }}>
-                  本工程照片池（点击填入）
+                  {mobile ? "画册照片" : "本工程照片池（点击填入）"}
                 </div>
                 {zineAssets.length === 0 ? (
                   <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5 }}>
-                    暂无已导入照片。可点击上方拍照或导入，也可直接拖拽照片到中间画布。
+                    {mobile ? "拍摄或导入后，照片会显示在这里" : "暂无已导入照片。可点击上方拍照或导入，也可直接拖拽照片到中间画布。"}
                   </div>
                 ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
@@ -1904,7 +1943,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                         >
                           <button
                             type="button"
-                            onClick={() => assignAssetToSlot(ast.id, "original")}
+                            onClick={() => { assignAssetToSlot(ast.id, "original"); setSheet(null); }}
                             style={{
                               width: "100%",
                               height: "100%",
@@ -2136,9 +2175,16 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             if (e.dataTransfer.files?.length) handleImportFilesHere(e.dataTransfer.files);
           }}
         >
+          {mobile && <div className="mobile-controls">
+            <button className="btn btn-sm" onClick={() => setSheet("layers")}>属性与图层</button>
+            <span>{saveState === "error" ? "保存失败" : pinchPreview?.photoTransform
+              ? `照片 ${Math.round(pinchPreview.photoTransform.scale * 100)}%`
+              : activePage.label}</span>
+            <button className="btn btn-sm" onClick={() => { setAutoFit(true); recomputeFitZoom(); }}>{Math.round(zoom*100)}% · 适应</button>
+          </div>}
           {/* Floating canvas control bar */}
           <div
-            className="apple-glass"
+            className="apple-glass canvas-controls" hidden={mobile && !fineCropSlotId && (selectedLayer?.type !== "photoSlot" || !selectedLayer.assetId)}
             style={{
               height: 44,
               padding: "0 16px",
@@ -2156,7 +2202,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               {fineCropSlotId && selectedLayer?.type === "photoSlot" && selectedLayer.assetId ? (
                 (() => {
                   const ast = assets.find((a) => a.id === selectedLayer.assetId);
-                  const curTf = selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+                  const curTf = pinchPreview?.photoTransform ?? selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
                   const minScale = ast
                     ? computeMinCoverScale(
                         ast.width,
@@ -2169,7 +2215,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                   return (
                     <>
                       <span className="badge badge-accent" style={{ flexShrink: 0 }}>
-                        <Crop size={11} /> 精细裁切模式
+                        <Crop size={11} /> {mobile ? "裁切" : "精细裁切模式"}
                       </span>
                       <label
                         style={{
@@ -2240,14 +2286,14 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                             className={`seg-btn ${photoEditMode === "content" ? "active" : ""}`}
                             onClick={() => setPhotoEditMode("content")}
                           >
-                            <Crop size={12} /> 拖动照片构图
+                            <Crop size={12} /> {mobile ? "构图" : "拖动照片构图"}
                           </button>
                           <button
                             type="button"
                             className={`seg-btn ${photoEditMode === "frame" ? "active" : ""}`}
                             onClick={() => setPhotoEditMode("frame")}
                           >
-                            <Move size={12} /> 移动/缩放框体
+                            <Move size={12} /> {mobile ? "框体" : "移动/缩放框体"}
                           </button>
                         </div>
                       ) : (
@@ -2382,7 +2428,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
           {/* Stage Viewport */}
           <div
-            ref={canvasHostRef}
+            className="viewport" ref={canvasHostRef}
             style={{
               flex: 1,
               minHeight: 0,
@@ -2394,7 +2440,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             }}
           >
             <ZineCanvas
-              page={activePage}
+              page={canvasPage}
               aspectRatio={zine.aspectRatio}
               zoom={zoom}
               selectedLayerId={selectedLayerId}
@@ -2403,6 +2449,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               normalDraft={normalDraft}
               fullscreenDraft={fullscreenDraft}
               viewportHostRef={canvasHostRef}
+              onEditText={mobile ? id => { setSelectedLayerId(id); setSheet("layers"); } : undefined}
               onSelectLayer={(id) => {
                 setSelectedLayerId(id);
                 if (!id) setPhotoEditMode("content");
@@ -2411,7 +2458,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               onEmptySlotClick={(slotId) => {
                 setSelectedLayerId(slotId);
                 setToolTab("photo");
-                setEmptySlotPromptId(slotId);
+                if (mobile) setSheet("tools");
+                else setEmptySlotPromptId(slotId);
               }}
               onEnterFineCrop={handleEnterFineCrop}
               onExitFineCropCommit={handleCommitFineCrop}
@@ -2789,7 +2837,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
                     {selectedLayer.assetId && (() => {
                       const ast = assets.find((a) => a.id === selectedLayer.assetId);
-                      const curTf = selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
+                      const curTf = pinchPreview?.photoTransform ?? selectedLayer.photoTransform ?? DEFAULT_PHOTO_TRANSFORM;
                       const minScale = ast
                         ? computeMinCoverScale(
                             ast.width,

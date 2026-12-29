@@ -95,11 +95,16 @@ export async function ingestImageBlob(
     license: name ? `用户素材 (${name})` : "用户素材",
   };
   await saveAsset(asset);
-  decodedImageCache.set(asset.id, img);
+  cacheDecoded(asset.id, img);
   return asset;
 }
 
 const decodedImageCache = new Map<string, HTMLImageElement>();
+function cacheDecoded(id: string, image: HTMLImageElement) {
+  const limit = matchMedia("(max-width: 960px)").matches ? 1 : 12;
+  while (decodedImageCache.size >= limit) decodedImageCache.delete(decodedImageCache.keys().next().value!);
+  decodedImageCache.set(id, image);
+}
 const filteredCanvasCache = new Map<string, HTMLCanvasElement>();
 const staticAssetImageCache = new Map<string, Promise<HTMLImageElement>>();
 
@@ -111,7 +116,7 @@ export async function getDecodedAssetImage(assetId: string): Promise<HTMLImageEl
   if (!record) return null;
 
   const img = await loadImageFromBlob(record.blob);
-  decodedImageCache.set(assetId, img);
+  cacheDecoded(assetId, img);
   return img;
 }
 
@@ -129,10 +134,12 @@ export async function getFilteredPhotoCanvas(
   const img = await getDecodedAssetImage(assetId);
   if (!img) return null;
 
-  const canvas = await applyLutToImage(img, filterId || "original", maxDim);
+  // Keep the original Blob intact. Bound the temporary LUT surface for large phone photos.
+  const renderDim = maxDim ?? (matchMedia("(max-width: 960px)").matches ? 3200 : undefined);
+  const canvas = await applyLutToImage(img, filterId || "original", renderDim);
   if (maxDim) {
     // Keep cache bounded
-    if (filteredCanvasCache.size > 48) {
+    while (filteredCanvasCache.size >= (matchMedia("(max-width: 960px)").matches ? 5 : 48)) {
       const firstKey = filteredCanvasCache.keys().next().value;
       if (firstKey) filteredCanvasCache.delete(firstKey);
     }

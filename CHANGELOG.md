@@ -1,6 +1,16 @@
 # Changelog
 
-All notable changes to **Mini Zine (`mini-zine-web`)** are documented in this file.
+This changelog covers Mini Zine Mobile Web from V0.5.0 onward. Earlier entries record the PC Web baseline.
+
+## [0.5.0] - 2026-12-29 · Local test build
+
+- Initialized the independent Mobile Web repository from PC Web v0.4.1. Added a manually triggered Pages workflow and isolated browser storage. No desktop sync is needed for these changes.
+- Enlarged camera and album controls on mobile. Pinching a selected photo adjusts its composition around the gesture center. Fine crop reserves two-finger gestures for the image and preserves cancel and undo.
+- Fixed the mobile create-zine dialog so the aspect options and name scroll independently of the visible create button.
+- Added a responsive mobile editor at ≤960 CSS px with six material tools, an inspector and layers sheet, horizontal page controls, safe-area insets and visual viewport sizing. Retained desktop editing and Konva.
+- Added touch selection, rotation handles, two-finger canvas navigation, phone capture and explicit download, image opening and capability-gated file sharing. Multi-page mobile exports use ZIP.
+- Bounded decoded photo and filter caches, released temporary export canvases and added an IndexedDB byte fallback for WebKit Blob write failures.
+- Tested mobile WebKit, touch-emulated Chrome and desktop Chrome with a 4032×3024 EXIF-rotated JPEG, LUT, crop, 1800×2400 PNG, two-page ZIP and reload. Physical iPhone capture, keyboard, memory limits, Safari downloads and native sharing remain pending. No GitHub release.
 
 ## [0.4.1] - 2026-12-29
 

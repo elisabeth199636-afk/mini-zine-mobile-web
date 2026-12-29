@@ -43,7 +43,7 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
   return (
     <div className="modal-backdrop" onClick={() => !submitting && onClose()}>
       <div
-        className="modal-card"
+        className="modal-card create-zine"
         style={{ width: 720 }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -76,6 +76,7 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                 return (
                   <button
                     key={ratio}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => setSelectedRatio(ratio)}
                     style={{
@@ -112,7 +113,7 @@ export const CreateZineModal: React.FC<CreateZineModalProps> = ({
                     )}
 
                     {/* Aspect ratio schematic preview */}
-                    <div
+                    <div className="ratio-preview"
                       style={{
                         height: 112,
                         borderRadius: 10,

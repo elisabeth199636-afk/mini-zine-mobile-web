@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  base: process.env.GITHUB_PAGES === "true" ? "/mini-zine-web/" : "/",
+  base: process.env.GITHUB_PAGES === "true" ? "/mini-zine-mobile-web/" : "/",
   plugins: [react()],
   server: {
     host: "127.0.0.1",

@@ -1,3 +1,4 @@
+import { useMobile } from "./features/editor/mobile";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createZineInDb,
@@ -62,6 +63,7 @@ export const App: React.FC = () => {
   // Modals & Overlays
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const mobile = useMobile();
   const [cameraSession, setCameraSession] = useState<CameraSession | null>(null);
   const [previewState, setPreviewState] = useState<{ open: boolean; pageIndex: number }>({
     open: false,
@@ -820,7 +822,26 @@ export const App: React.FC = () => {
         />
       )}
 
-      {cameraSession && activeZine && (
+      {cameraSession && activeZine && mobile && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{maxWidth:360}}>
+            <h3 className="modal-header">拍摄照片</h3>
+            <div className="modal-body">
+              <label className="btn btn-primary">打开系统相机
+                <input hidden type="file" capture="environment" accept="image/*" onChange={async e => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    await handleCameraConfirm([{ id:"capture", originalBlob:file, filterId:"original", previewDataUrl:"" }]);
+                  } catch { notify("error", "拍照导入失败，请从相册选择 JPG 照片"); }
+                }}/>
+              </label>
+            </div>
+            <div className="modal-footer"><button className="btn" onClick={() => setCameraSession(null)}>取消</button></div>
+          </div>
+        </div>
+      )}
+      {cameraSession && activeZine && !mobile && (
         <CameraModal
           aspectRatio={activeZine.aspectRatio}
           mode={cameraSession.mode}

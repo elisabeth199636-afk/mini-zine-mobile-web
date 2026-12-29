@@ -1,3 +1,4 @@
+import { MOBILE_STAGE_PAD, useMobile } from "./mobile";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Circle,
@@ -96,6 +97,7 @@ interface ZineCanvasProps {
   normalDraft: NormalStickerDraft | null;
   fullscreenDraft: FullscreenStickerDraft | null;
   viewportHostRef?: React.RefObject<HTMLDivElement | null>;
+  onEditText?: (id: string) => void;
   onSelectLayer: (layerId: string | null) => void;
   onUpdateLayer: (layerId: string, patch: Partial<ZineLayer>, commitHistory?: boolean) => void;
   onEmptySlotClick: (slotId: string) => void;
@@ -498,6 +500,7 @@ const PhotoSlotNode: React.FC<{
         if (hasPhoto) onFilledDblClick();
         else onEmptyDblClick();
       }}
+      onTap={onSelect}
       onDblTap={(e) => {
         e.cancelBubble = true;
         onSelect();
@@ -671,7 +674,8 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   normalDraft,
   fullscreenDraft,
   viewportHostRef,
-  onSelectLayer,
+  onEditText,
+  onSelectLayer: selectLayer,
   onUpdateLayer,
   onEmptySlotClick,
   onEnterFineCrop,
@@ -934,7 +938,11 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
     setEditingTextId(null);
   };
 
-  const STAGE_PAD = 42;
+  const mobile = useMobile();
+  const STAGE_PAD = mobile ? MOBILE_STAGE_PAD : 42;
+  function onSelectLayer(id: string | null) {
+    if (!viewportHostRef?.current?.dataset.pinching) selectLayer(id);
+  }
   const artW = spec.logicalWidth * zoom;
   const artH = spec.logicalHeight * zoom;
 
@@ -1044,7 +1052,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
   };
 
   const handleStageDoubleClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    if (normalDraft) return;
+    if (normalDraft || viewportHostRef?.current?.dataset.pinching) return;
     const stage = e.target.getStage();
     const ptr = stage?.getPointerPosition();
     if (!ptr) return;
@@ -1278,6 +1286,12 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
             }
           }
         }}
+        onTap={(e) => {
+          if (e.target === e.target.getStage() && !viewportHostRef?.current?.dataset.pinching) {
+            if (fineCropSlotId) onExitFineCropCommit();
+            else if (!normalDraft) onSelectLayer(null);
+          }
+        }}
         onDblClick={handleStageDoubleClick}
         onDblTap={handleStageDoubleClick}
       >
@@ -1389,6 +1403,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   cornerRadius={dec.cornerRadius ?? 0}
                   listening={!locked}
                   draggable={!locked}
+                  onTap={locked ? undefined : () => onSelectLayer(dec.id)}
                   onClick={locked ? undefined : () => onSelectLayer(dec.id)}
                   onDragStart={locked ? undefined : () => setIsInteracting(true)}
                   onDragEnd={(e) => {
@@ -1446,14 +1461,14 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                     else nodeMapRef.current.delete(slot.id);
                   }}
                   onSelect={() => {
-                    if (normalDraft) return;
+                    if (normalDraft || viewportHostRef?.current?.dataset.pinching) return;
                     if (fineCropSlotId && fineCropSlotId !== slot.id) {
                       onExitFineCropCommit();
                     }
                     onSelectLayer(slot.id);
                   }}
-                  onEmptyDblClick={() => onEmptySlotClick(slot.id)}
-                  onFilledDblClick={() => onEnterFineCrop(slot.id)}
+                  onEmptyDblClick={() => !viewportHostRef?.current?.dataset.pinching && onEmptySlotClick(slot.id)}
+                  onFilledDblClick={() => !viewportHostRef?.current?.dataset.pinching && onEnterFineCrop(slot.id)}
                   onInteractStart={() => setIsInteracting(true)}
                   onInteractEnd={() => setIsInteracting(false)}
                   onUpdateLayer={(patch, commit) => onUpdateLayer(slot.id, patch, commit)}
@@ -1585,7 +1600,12 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                   opacity={visOpacity}
                   listening={!locked}
                   draggable={!locked}
+                  onTap={locked ? undefined : () => onSelectLayer(txt.id)}
                   onClick={locked ? undefined : () => onSelectLayer(txt.id)}
+                  onDblTap={locked ? undefined : (e) => {
+                    e.cancelBubble = true;
+                    if (!viewportHostRef?.current?.dataset.pinching) onEditText?.(txt.id);
+                  }}
                   onDblClick={
                     locked
                       ? undefined
@@ -1786,7 +1806,7 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
           )}
 
           {/* Zoom-invariant 4-corner OUTER rotation hit zones (placed BEFORE Transformer so corner scale handles stay on top) */}
-          {transformTarget && !isInteracting && (
+          {!mobile && transformTarget && !isInteracting && (
             <Group
               x={transformTarget.x + transformTarget.width / 2}
               y={transformTarget.y + transformTarget.height / 2}
@@ -1835,14 +1855,14 @@ export const ZineCanvas: React.FC<ZineCanvasProps> = ({
                 "bottom-right",
               ]
             }
-            rotateEnabled={false}
+            rotateEnabled={mobile} rotateAnchorOffset={28}
             flipEnabled={false}
             borderStroke={transformTarget?.isDraft ? "#0071E3" : "#0071E3"}
             borderStrokeWidth={1.5}
             borderDash={transformTarget?.isDraft ? [5, 4] : undefined}
             anchorStroke="#0071E3"
             anchorFill="#FFFFFF"
-            anchorSize={10}
+            anchorSize={mobile ? 16 : 10}
             anchorCornerRadius={5}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 24 || newBox.height < 24) return oldBox;

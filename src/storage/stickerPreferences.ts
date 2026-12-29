@@ -1,6 +1,6 @@
 import type { RecentStickerItem, StickerPreferences } from "../types/zine";
 
-export const STICKER_PREFS_STORAGE_KEY = "mini_zine_sticker_preferences_v1";
+export const STICKER_PREFS_STORAGE_KEY = "mini_zine_mobile_sticker_preferences_v1";
 export const MAX_RECENT_STICKERS = 30;
 
 export const EMPTY_STICKER_PREFERENCES: StickerPreferences = {

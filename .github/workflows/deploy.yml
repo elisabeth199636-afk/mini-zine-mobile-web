@@ -1,8 +1,6 @@
-name: Deploy Mini Zine to GitHub Pages
+name: Deploy Mini Zine Mobile Web to GitHub Pages
 
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:

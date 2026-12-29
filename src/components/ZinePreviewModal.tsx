@@ -130,7 +130,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
   }, [spreads.length, onClose]);
 
   return (
-    <div
+    <div className="preview"
       style={{
         position: "fixed",
         inset: 0,
@@ -259,7 +259,7 @@ export const ZinePreviewModal: React.FC<ZinePreviewModalProps> = ({
                   else if (safeStepIdx < spreads.length - 1) setStepIdx(safeStepIdx + 1);
                 }}
                 style={{
-                  height: "min(74vh, 660px)",
+                  height: "var(--preview-height, min(74vh, 660px))",
                   maxWidth: isSpread ? "46%" : "82%",
                   aspectRatio: `${spec.logicalWidth} / ${spec.logicalHeight}`,
                   background: page.background.color || "#fff",

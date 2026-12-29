@@ -1,10 +1,25 @@
-# Mini Zine · PC Web (v0.4.1)
+# Mini Zine · Mobile Web (v0.5.0)
 
-独立小杂志（Zine）创意影像网页工具 — **V0.4.1 模板配色与纸张编辑优化**。
+独立小杂志（Zine）创意影像网页工具 — **V0.5.0 移动端本地测试版**。
 
 > 详细产品需求见 [PRD.md](./PRD.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
-## 核心特性（V0.4.1）
+## 来源与发布
+
+- 来源为 [Mini Zine PC Web](https://github.com/elisabeth199636-afk/mini-zine-web) 的稳定版 `v0.4.1`，提交为 `7e101c096ae36c63155c32a79130b4660c4f387e`。
+- 移动端使用独立的 [GitHub 仓库地址](https://github.com/elisabeth199636-afk/mini-zine-mobile-web)。远端创建和可见性待确认。计划设置 `mini-zine`、`mobile-web` Topics。
+- 移动端按独立版本记录需求、变更、提交、标签、构建和发布。Pages 工作流仅手动触发。确认仓库可见性和发布后，在移动仓库中将 Pages 来源选为 GitHub Actions，再手动运行工作流。
+- [规划中的移动版 Pages 地址](https://elisabeth199636-afk.github.io/mini-zine-mobile-web/)。
+- 移动版独立使用 IndexedDB `mini_zine_mobile_db` 和本地贴纸偏好键，避免同域的桌面版和移动版共用浏览器数据。现有画册继续保存在原地址，独立移动版从新存储开始。
+- 模板、贴纸、滤镜、画册结构、渲染和导出保持兼容。修改共用能力时，在变更日志中记录另一端是否需要同步，确认后独立提交。
+
+## 手机测试
+
+执行 `npm run build` 后运行 `npm run preview -- --host 0.0.0.0 --port 5186`。手机与电脑连接同一可信 Wi-Fi，用 Safari 或 Chrome 打开终端显示的局域网地址。请保持电脑唤醒。更换浏览器、地址或端口后，本地画册不会自动迁移。
+
+用竖版模板导入照片，双击裁切，再试贴纸试用、单指拖动、角点缩放、顶部手柄旋转和双指缩放画布。新增一页后预览，导出单图和整册 ZIP。刷新后检查工程。HTTP 下若无系统分享按钮，可下载或打开图片长按保存。
+
+## 原有核心特性（V0.4.1）
 
 - **模板面板内嵌「模板配色」与缩略图实时适配**：左侧「模板」面板在独立滚动的模板列表下方固定展示「模板配色」区域（10 色预设色板 + 自定义取色器 + 恢复默认），切换配色实时更新画布与当前选中模板缩略图，且不影响已有照片、裁切、贴纸与文字，支持撤销/重做。
 - **「纸张（Paper）」模块重构与清晰分区**：左侧一级入口由「背景」更名为「纸张」（顺序：`模板 / 照片 / 贴纸 / 文字 / 纸张 / 滤镜`），清晰区分「纯色」（与「模板配色」共用底层字段实时同步）与「材质」（6 款整页纸张材质 + 3 款程序化底纹），提供当前纸张状态卡片、互斥切换内联反馈与一键恢复，以及应用至整本页面能力。
@@ -30,7 +45,7 @@ npm run build
 
 ## 目录结构
 
-- `PRD.md` / `CHANGELOG.md`：V0.4.1 产品需求文档与版本变更记录
+- `PRD.md` / `CHANGELOG.md`：V0.5.0 产品需求文档与版本变更记录
 - `src/components/`：画幅创建弹窗、Templates 单页模板与模板配色栏（`TemplatesBar.tsx`）、Paper 纸张与共享色板模块（`PaperPanel.tsx`）、StickerLibraryPanel、Pages 页面管理栏、相机工作台、翻页预览、导出与设置说明
 - `src/pages/`：我的画册（My Zines）、画册总览（Zine Overview）、单页编辑器（Page Editor）
 - `src/features/editor/`：基于 Konva.js 的画布编辑组件与共享照片蒙版引擎（`overlayMask.ts`）

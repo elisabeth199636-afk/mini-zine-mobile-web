@@ -49,12 +49,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
             }}
           >
             <div>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>Mini Zine · PC Web</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Mini Zine · PC / Mobile Web</div>
               <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
                 自由画册与单页模板创意影像工作台（纯本地运行，无需注册登录）
               </div>
             </div>
-            <span className="badge-pill accent">v0.4.1</span>
+            <span className="badge-pill accent">v0.5.0</span>
           </div>
 
           {/* Local Storage */}
@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ zineCount, onClose
               <br />
               • <strong>依赖库：</strong>React、Konva.js（MIT）、JSZip（MIT / GPLv3）、Lucide Icons（ISC）。
               <br />
-              • <strong>V0.4.1 当前边界：</strong>已支持自由增减页数、三种画幅独立单页模板库、模板面板内嵌「模板配色」与当前模板缩略图实时配色适配、左侧「纸张（Paper）」纯色/材质分区与互斥切换提示、全屏贴纸覆盖范围切换（整页覆盖 / 仅覆盖照片联合蒙版，图案级精准命中）、贴纸素材库中英文/标签实时搜索、跨画册全局最近使用与收藏、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、上下文引导与照片精细裁切；暂不包含纸张材质与模板色块独立分层叠加、用户自定义贴纸上传、AI 抠图/搜索、PDF 导出与云端同步。
+              • <strong>V0.5.0 当前边界：</strong>移动端支持双指缩放画布、选框上方手柄旋转、底部面板编辑及系统拍照。已支持自由增减页数、三种画幅独立单页模板库、模板面板内嵌「模板配色」与当前模板缩略图实时配色适配、左侧「纸张（Paper）」纯色/材质分区与互斥切换提示、全屏贴纸覆盖范围切换（整页覆盖 / 仅覆盖照片联合蒙版，图案级精准命中）、贴纸素材库中英文/标签实时搜索、跨画册全局最近使用与收藏、贴纸四角直接旋转、浮动快捷工具栏、普通贴纸临时试用与拖拽直加、全屏贴纸预览替换、上下文引导与照片精细裁切；暂不包含纸张材质与模板色块独立分层叠加、用户自定义贴纸上传、AI 抠图/搜索、PDF 导出与云端同步。
             </div>
           </div>
         </div>

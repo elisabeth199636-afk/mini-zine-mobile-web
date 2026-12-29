@@ -1,7 +1,7 @@
 import type { AssetRecord, Zine, ZinePage } from "../types/zine";
 import { SCHEMA_VERSION } from "../types/zine";
 
-const DB_NAME = "mini_zine_db";
+const DB_NAME = "mini_zine_mobile_db";
 const DB_VERSION = 1;
 
 const STORE_ZINES = "zines";
@@ -168,11 +168,30 @@ export async function deleteZineFromDb(zineId: string): Promise<void> {
   await txDone(tx);
 }
 
+// Some WebKit storage modes reject Blob values. Retry with the same bytes
+// and restore the public AssetRecord shape on both single and batch reads.
+type StoredAsset = Omit<AssetRecord, "blob"> & { blob: Blob | ArrayBuffer };
+
+function restoreAsset(record: StoredAsset): AssetRecord {
+  const blob = record.blob instanceof ArrayBuffer
+    ? new Blob([record.blob], { type: record.mimeType })
+    : record.blob;
+  return { ...record, blob };
+}
+
 export async function saveAsset(asset: AssetRecord): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction(STORE_ASSETS, "readwrite");
-  tx.objectStore(STORE_ASSETS).put(asset);
-  await txDone(tx);
+  const write = (record: StoredAsset) => {
+    const tx = db.transaction(STORE_ASSETS, "readwrite");
+    tx.objectStore(STORE_ASSETS).put(record);
+    return txDone(tx);
+  };
+  try {
+    await write(asset);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
+    await write({ ...asset, blob: await asset.blob.arrayBuffer() });
+  }
 }
 
 export async function deleteAssetFromDb(assetId: string): Promise<void> {
@@ -186,14 +205,14 @@ export async function getAsset(assetId: string): Promise<AssetRecord | undefined
   const db = await openDb();
   const tx = db.transaction(STORE_ASSETS, "readonly");
   const res = await reqPromise(tx.objectStore(STORE_ASSETS).get(assetId));
-  return res as AssetRecord | undefined;
+  return res ? restoreAsset(res) : undefined;
 }
 
 export async function getZineAssets(zineId: string): Promise<AssetRecord[]> {
   const db = await openDb();
   const tx = db.transaction(STORE_ASSETS, "readonly");
   const res = await reqPromise(tx.objectStore(STORE_ASSETS).index("zineId").getAll(zineId));
-  return res as AssetRecord[];
+  return res.map(restoreAsset);
 }
 
 export async function estimateStorageUsage(): Promise<{

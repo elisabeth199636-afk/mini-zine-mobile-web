@@ -2,7 +2,8 @@ import React, { useMemo, useState } from "react";
 import { X, Download, AlertTriangle, CheckCircle2, FileArchive } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type { Zine, ZinePage } from "../types/zine";
-import { exportZinePages } from "../features/export/pageRenderer";
+import { useMobile } from "../features/editor/mobile";
+import { exportZinePages, triggerBlobDownload } from "../features/export/pageRenderer";
 
 type ExportScope = "current" | "selected" | "edited" | "all";
 
@@ -30,8 +31,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [progress, setProgress] = useState<{ current: number; total: number; label: string } | null>(
     null
   );
+  const mobile = useMobile();
+  const [file, setFile] = useState<File | null>(null);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const saveActions = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (file) saveActions.current?.scrollIntoView({block:"nearest"});
+  }, [file]);
+  React.useEffect(() => {
+    setFile(null);
+    setDoneMsg(null);
+  }, [format, scope, selectedIds]);
 
   const spec = ASPECT_SPECS[zine.aspectRatio];
   const editedPages = useMemo(() => pages.filter((p) => p.status === "edited"), [pages]);
@@ -60,6 +72,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExport = async () => {
     if (targetPages.length === 0 || exporting) return;
     setExporting(true);
+    setFile(null);
     setDoneMsg(null);
     setErrorMsg(null);
     try {
@@ -67,11 +80,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         zine,
         pages: targetPages,
         format,
-        packZip: targetPages.length > 1 ? packZip : false,
+        onFile: mobile ? setFile : undefined,
+        packZip: targetPages.length > 1 && (mobile || packZip),
         onProgress: (current, total, label) => setProgress({ current, total, label }),
       });
       setDoneMsg(
-        res.mode === "zip"
+        mobile ? "文件已生成，请选择保存方式。" : res.mode === "zip"
           ? `已生成包含 ${res.exportedCount} 页高清图片的 ZIP 压缩包并发起下载（保存位置由浏览器下载设置决定）。`
           : `已生成 ${res.exportedCount} 页高清 ${format.toUpperCase()} 图片并发起下载（保存位置由浏览器下载设置决定）。`
       );
@@ -231,11 +245,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <button
                   type="button"
                   className={packZip ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
-                  onClick={() => setPackZip((v) => !v)}
+                  disabled={mobile} onClick={() => setPackZip((v) => !v)}
                   style={{ justifyContent: "flex-start" }}
                 >
                   <FileArchive size={14} />
-                  {packZip ? "打包为 ZIP 下载（推荐）" : "逐张分别下载"}
+                  {mobile ? "多页将打包为 ZIP" : packZip ? "打包为 ZIP 下载（推荐）" : "逐张分别下载"}
                 </button>
               </div>
             )}
@@ -254,6 +268,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
           )}
 
+          {file && <div ref={saveActions} className="mobile-save">
+            <button className="btn btn-primary" onClick={() => triggerBlobDownload(file, file.name)}>下载{file.name.endsWith(".zip") ? " ZIP" : "图片"}</button>
+            {navigator.canShare?.({files:[file]}) && <button className="btn" onClick={() =>
+              navigator.share({files:[file]}).catch(err => { if (err.name !== "AbortError") setErrorMsg("分享失败，请改用下载"); })
+            }>系统分享</button>}
+            {file.type.startsWith("image/") && <button className="btn" onClick={() => {
+              const url = URL.createObjectURL(file);
+              window.open(url, "_blank", "noopener");
+              setTimeout(() => URL.revokeObjectURL(url), 120000);
+            }}>打开图片长按保存</button>}
+          </div>}
           {doneMsg && (
             <div className="alert-success">
               <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 1 }} />
