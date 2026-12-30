@@ -217,6 +217,7 @@ interface PaperPanelProps {
   background: BackgroundConfig;
   pageCount: number;
   switchNotice: PaperSwitchNotice | null;
+  mobile?: boolean;
   onUndoSwitch: () => void;
   onDismissNotice: () => void;
   onSelectColor: (hex: string, source: "swatch" | "picker") => void;
@@ -224,6 +225,7 @@ interface PaperPanelProps {
   onSelectPattern: (preset: BackgroundPreset) => void;
   onApplyToAllPages?: () => void | Promise<void>;
   onResetToDefault: () => void;
+  onCloseMobileSheet?: () => void;
 }
 
 /**
@@ -235,6 +237,7 @@ export const PaperPanel: React.FC<PaperPanelProps> = ({
   background,
   pageCount,
   switchNotice,
+  mobile = false,
   onUndoSwitch,
   onDismissNotice,
   onSelectColor,
@@ -242,6 +245,7 @@ export const PaperPanel: React.FC<PaperPanelProps> = ({
   onSelectPattern,
   onApplyToAllPages,
   onResetToDefault,
+  onCloseMobileSheet,
 }) => {
   const [subTab, setSubTab] = useState<"solid" | "material">(() =>
     background.type === "solid" ? "solid" : "material"
@@ -256,6 +260,204 @@ export const PaperPanel: React.FC<PaperPanelProps> = ({
 
   const bgInfo = describeBackground(background);
   const proceduralPresets = BACKGROUND_PRESETS.filter((p) => p.type !== "solid");
+  const isSolid = background.type === "solid";
+  const currentHex = normalizeHexColor(background.color);
+
+  if (mobile) {
+    return (
+      <div className="mobile-tray paper-tray-mobile" data-testid="paper-panel">
+        <div className="mobile-tray-head">
+          <div className="seg-track mobile-tray-seg">
+            <button
+              type="button"
+              data-testid="paper-tab-solid"
+              className={`seg-btn ${subTab === "solid" ? "active" : ""}`}
+              onClick={() => setSubTab("solid")}
+            >
+              <span>纯色</span>
+              {bgInfo.kind === "solid" && <span className="mobile-seg-dot" />}
+            </button>
+            <button
+              type="button"
+              data-testid="paper-tab-material"
+              className={`seg-btn ${subTab === "material" ? "active" : ""}`}
+              onClick={() => setSubTab("material")}
+            >
+              <span>材质</span>
+              {bgInfo.kind !== "solid" && <span className="mobile-seg-dot" />}
+            </button>
+          </div>
+          <div className="mobile-tray-actions">
+            {onApplyToAllPages && (
+              <button
+                type="button"
+                data-testid="paper-apply-all-btn"
+                className="btn btn-secondary btn-sm"
+                onClick={async () => {
+                  await onApplyToAllPages();
+                  setAppliedAllFeedback(true);
+                  window.setTimeout(() => setAppliedAllFeedback(false), 2000);
+                }}
+              >
+                {appliedAllFeedback ? (
+                  <>
+                    <Check size={12} /> 已应用
+                  </>
+                ) : (
+                  "整本"
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="paper-reset-default-btn"
+              className="btn btn-ghost btn-icon-sm"
+              onClick={onResetToDefault}
+              aria-label="恢复默认纸张"
+              title="恢复模板默认配色"
+            >
+              <RotateCcw size={14} />
+            </button>
+            {onCloseMobileSheet && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onCloseMobileSheet}>
+                收起
+              </button>
+            )}
+          </div>
+        </div>
+
+        {switchNotice && (
+          <div className="mobile-inline-notice" data-testid="paper-switch-notice">
+            <span className="mobile-inline-notice-text">{switchNotice.message}</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              data-testid="paper-switch-undo-btn"
+              onClick={onUndoSwitch}
+            >
+              <Undo2 size={11} /> {switchNotice.undoLabel}
+            </button>
+            <button
+              type="button"
+              className="mobile-inline-close"
+              aria-label="关闭提示"
+              onClick={onDismissNotice}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
+
+        {subTab === "solid" ? (
+          <div className="mobile-swatch-strip" data-testid="paper-list-scroll">
+            {BACKGROUND_COLORS.map((hex) => {
+              const active = isSolid && currentHex === hex.toUpperCase();
+              const isDark = isDarkHexColor(hex);
+              const friendly = SOLID_COLOR_NAMES[hex.toUpperCase()] ?? hex;
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  data-testid={`paper-color-swatch-${hex.slice(1).toUpperCase()}`}
+                  data-active={active ? "true" : "false"}
+                  aria-pressed={active}
+                  className={`mobile-swatch-item ${active ? "active" : ""}`}
+                  onClick={() => onSelectColor(hex, "swatch")}
+                  title={friendly}
+                >
+                  <span
+                    className="mobile-swatch-circle"
+                    style={{
+                      background: hex,
+                      color: isDark ? "#ffffff" : "#1d1d1f",
+                    }}
+                  >
+                    {active && <Check size={15} strokeWidth={2.8} />}
+                  </span>
+                  <span className="mobile-swatch-label">{friendly}</span>
+                </button>
+              );
+            })}
+            <label className="mobile-swatch-item" title="自定义纯色">
+              <span className="mobile-swatch-circle mobile-swatch-custom">
+                <input
+                  type="color"
+                  data-testid="paper-color-custom-input"
+                  value={currentHex}
+                  onChange={(e) => onSelectColor(e.target.value, "picker")}
+                />
+              </span>
+              <span className="mobile-swatch-label">自定义</span>
+            </label>
+          </div>
+        ) : (
+          <div className="mobile-material-strip" data-testid="paper-list-scroll">
+            {BACKGROUND_TEXTURES.map((tex) => {
+              const active =
+                background.type === "texture" && background.textureUrl === tex.textureUrl;
+              return (
+                <button
+                  key={tex.id}
+                  type="button"
+                  data-testid={`paper-texture-${tex.id}`}
+                  data-active={active ? "true" : "false"}
+                  className={`mobile-material-card ${active ? "active" : ""}`}
+                  onClick={() => onSelectTexture(tex)}
+                >
+                  <div className="mobile-material-thumb" style={{ background: tex.color }}>
+                    {tex.thumbnailUrl && (
+                      <img src={resolvePublicAssetUrl(tex.thumbnailUrl)} alt={tex.name} />
+                    )}
+                    {active && (
+                      <span className="filter-card-badge active" aria-hidden="true">
+                        <Check size={11} strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  <span className="mobile-material-name">{tex.name}</span>
+                </button>
+              );
+            })}
+            {proceduralPresets.map((preset) => {
+              const active =
+                background.type === preset.type && background.patternId === preset.patternId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`paper-pattern-${preset.id}`}
+                  data-active={active ? "true" : "false"}
+                  className={`mobile-material-card ${active ? "active" : ""}`}
+                  onClick={() => onSelectPattern(preset)}
+                >
+                  <div
+                    className="mobile-material-thumb"
+                    style={{
+                      backgroundColor: preset.color,
+                      backgroundImage: preset.previewCss,
+                      backgroundSize: "12px 12px",
+                    }}
+                  >
+                    {active && (
+                      <span className="filter-card-badge active" aria-hidden="true">
+                        <Check size={11} strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                  <span className="mobile-material-name">{preset.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mobile-tray-caption">
+          当前：{bgInfo.kindLabel} · {bgInfo.name}
+          {bgInfo.kind !== "solid" && subTab === "solid" ? "（点选纯色将切换）" : ""}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

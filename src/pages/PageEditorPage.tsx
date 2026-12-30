@@ -238,6 +238,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   } | null>(null);
   const mobile = useMobile();
   const [sheet, setSheet] = useState<"tools" | "layers" | null>(null);
+  const [mobileInspectorTab, setMobileInspectorTab] = useState<"props" | "layers">("props");
+  const [showMobileGeometry, setShowMobileGeometry] = useState<boolean>(false);
+  const [stickerSheetExpanded, setStickerSheetExpanded] = useState<boolean>(false);
   const [applyingFilterId, setApplyingFilterId] = useState<string | null>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
   const filterApplyTokenRef = useRef<number>(0);
@@ -375,10 +378,18 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
   useEffect(() => { setSheet(null); setAutoFit(true); }, [mobile]);
   useEffect(() => {
-    if (sheet === "layers" && selectedLayerId) {
+    if (sheet !== "tools" || toolTab !== "sticker") {
+      setStickerSheetExpanded(false);
+    }
+  }, [sheet, toolTab]);
+  useEffect(() => {
+    setShowMobileGeometry(false);
+  }, [selectedLayerId]);
+  useEffect(() => {
+    if (sheet === "layers" && mobileInspectorTab === "props" && selectedLayerId) {
       document.querySelector(".editor aside textarea")?.scrollIntoView({block:"center"});
     }
-  }, [sheet, selectedLayerId]);
+  }, [sheet, mobileInspectorTab, selectedLayerId]);
   const trying = Boolean(normalDraft || fullscreenDraft);
   useEffect(() => { if (trying) setSheet(null); }, [trying]);
 
@@ -388,10 +399,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     if (!el) return;
     const padW = mobile ? 44 : 96;
     const padH = mobile ? 44 : 96;
-    const availW = Math.max(mobile ? 64 : 240, el.clientWidth - padW);
-    const availH = Math.max(mobile ? 64 : 240, el.clientHeight - padH);
+    const availW = Math.max(mobile ? 36 : 240, el.clientWidth - padW);
+    const availH = Math.max(mobile ? 36 : 240, el.clientHeight - padH);
     const fit = Math.min(availW / spec.logicalWidth, availH / spec.logicalHeight, 1.0);
-    setZoom(Math.max(mobile ? 0.05 : 0.2, Math.round(fit * 100) / 100));
+    setZoom(Math.max(mobile ? 0.04 : 0.2, Math.round(fit * 100) / 100));
   }, [mobile, spec.logicalWidth, spec.logicalHeight]);
 
   useEffect(() => {
@@ -1517,7 +1528,10 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       layers: [...cur.layers, newText],
     }));
     setSelectedLayerId(newId);
-    if (mobile) setSheet("layers");
+    if (mobile) {
+      setMobileInspectorTab("props");
+      setSheet("layers");
+    }
   };
 
   const handleDuplicateLayerById = useCallback(
@@ -1601,6 +1615,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       className="editor"
       data-sheet={mobile ? sheet : null}
       data-tool={toolTab}
+      data-inspector-tab={mobile ? mobileInspectorTab : null}
+      data-sticker-expanded={mobile && stickerSheetExpanded ? "true" : "false"}
       style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}
     >
       <input
@@ -1730,9 +1746,6 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
       {/* Main 3-Column Editor */}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {mobile && sheet && !(sheet === "tools" && toolTab === "filter") && (
-          <button className="dismiss" aria-label="收起面板" onClick={() => setSheet(null)} />
-        )}
         {/* Left Unified Creation Rail + Material Drawer */}
         <aside
           style={{
@@ -1830,6 +1843,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 emptyPhotoSlotCount={pageGuidance.emptyPhotoSlotCount}
                 filledPhotoCount={pageGuidance.filledPhotoCount}
                 switchNotice={paperSwitchNotice}
+                mobile={mobile}
                 onSelectTemplate={handleSelectTemplate}
                 onSelectColor={handleSelectSolidColor}
                 onResetColor={handleResetTemplateBackground}
@@ -1837,6 +1851,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 onDismissNotice={clearPaperSwitchNotice}
                 onOpenPaperPanel={() => setToolTab("paper")}
                 onSkipToTab={(tab) => setToolTab(tab)}
+                onCloseMobileSheet={mobile ? () => setSheet(null) : undefined}
               />
             )}
 
@@ -2084,6 +2099,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 filledPhotoCount={pageGuidance.filledPhotoCount}
                 favoriteIds={stickerPrefs.favoriteIds}
                 recentItems={stickerPrefs.recentItems}
+                mobile={mobile}
+                expanded={stickerSheetExpanded}
                 onCategoryChange={setStickerCat}
                 onSelectNormalSticker={handleSelectNormalSticker}
                 onSelectFullscreenSticker={handleSelectFullscreenSticker}
@@ -2100,6 +2117,8 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 }}
                 onSelectLayerById={(layerId) => setSelectedLayerId(layerId)}
                 onToggleFavorite={handleToggleFavoriteSticker}
+                onToggleExpand={() => setStickerSheetExpanded((v) => !v)}
+                onCloseMobileSheet={mobile ? () => setSheet(null) : undefined}
               />
             )}
 
@@ -2108,6 +2127,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                 background={activePage.background}
                 pageCount={pages.length}
                 switchNotice={paperSwitchNotice}
+                mobile={mobile}
                 onUndoSwitch={handleUndo}
                 onDismissNotice={clearPaperSwitchNotice}
                 onSelectColor={handleSelectSolidColor}
@@ -2119,51 +2139,106 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     : undefined
                 }
                 onResetToDefault={handleResetTemplateBackground}
+                onCloseMobileSheet={mobile ? () => setSheet(null) : undefined}
               />
             )}
 
-            {toolTab === "text" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  文字工具（画布内双击可直接修改）
+            {toolTab === "text" &&
+              (mobile ? (
+                <div className="mobile-tray text-tray-mobile" data-testid="text-panel">
+                  <div className="mobile-tray-head">
+                    <span className="mobile-tray-title">添加文字</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSheet(null)}>
+                      收起
+                    </button>
+                  </div>
+                  <div className="mobile-text-presets">
+                    <button
+                      type="button"
+                      className="mobile-text-card"
+                      onClick={() => handleAddText()}
+                    >
+                      <span className="mobile-text-glyph">Aa</span>
+                      <span className="mobile-text-label">普通文字</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="mobile-text-card"
+                      onClick={() =>
+                        handleAddText({
+                          content: "MY ZINE",
+                          fontSize: 96,
+                          fontWeight: "900",
+                          fontFamily: FONT_OPTIONS[1].family,
+                        })
+                      }
+                    >
+                      <span className="mobile-text-glyph" style={{ fontWeight: 900, letterSpacing: "-0.04em" }}>
+                        MY
+                      </span>
+                      <span className="mobile-text-label">粗黑大标题</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="mobile-text-card"
+                      onClick={() =>
+                        handleAddText({
+                          content: "07:00 AM · NOTES",
+                          fontSize: 28,
+                          fontWeight: "bold",
+                          fontFamily: FONT_OPTIONS[3].family,
+                        })
+                      }
+                    >
+                      <span className="mobile-text-glyph mono" style={{ fontSize: 15 }}>
+                        07:00
+                      </span>
+                      <span className="mobile-text-label">等宽注释</span>
+                    </button>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() => handleAddText()}
-                >
-                  <Type size={14} /> 添加普通文字
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
-                    handleAddText({
-                      content: "MY ZINE",
-                      fontSize: 96,
-                      fontWeight: "900",
-                      fontFamily: FONT_OPTIONS[1].family,
-                    })
-                  }
-                >
-                  添加粗黑杂志大标题
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() =>
-                    handleAddText({
-                      content: "07:00 AM · NOTES",
-                      fontSize: 28,
-                      fontWeight: "bold",
-                      fontFamily: FONT_OPTIONS[3].family,
-                    })
-                  }
-                >
-                  添加等宽时间戳注释
-                </button>
-              </div>
-            )}
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
+                    文字工具（画布内双击可直接修改）
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleAddText()}
+                  >
+                    <Type size={14} /> 添加普通文字
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      handleAddText({
+                        content: "MY ZINE",
+                        fontSize: 96,
+                        fontWeight: "900",
+                        fontFamily: FONT_OPTIONS[1].family,
+                      })
+                    }
+                  >
+                    添加粗黑杂志大标题
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() =>
+                      handleAddText({
+                        content: "07:00 AM · NOTES",
+                        fontSize: 28,
+                        fontWeight: "bold",
+                        fontFamily: FONT_OPTIONS[3].family,
+                      })
+                    }
+                  >
+                    添加等宽时间戳注释
+                  </button>
+                </div>
+              ))}
           </div>
         </aside>
 
@@ -2184,7 +2259,19 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
           }}
         >
           {mobile && <div className="mobile-controls">
-            <button className="btn btn-sm" onClick={() => setSheet("layers")}>属性与图层</button>
+            <button
+              className={`btn btn-sm ${sheet === "layers" ? "btn-primary" : ""}`}
+              onClick={() => {
+                if (sheet === "layers") {
+                  setSheet(null);
+                } else {
+                  setMobileInspectorTab(selectedLayer ? "props" : "layers");
+                  setSheet("layers");
+                }
+              }}
+            >
+              属性与图层
+            </button>
             <span>{saveState === "error" ? "保存失败" : pinchPreview?.photoTransform
               ? `照片 ${Math.round(pinchPreview.photoTransform.scale * 100)}%`
               : activePage.label}</span>
@@ -2457,7 +2544,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
               normalDraft={normalDraft}
               fullscreenDraft={fullscreenDraft}
               viewportHostRef={canvasHostRef}
-              onEditText={mobile ? id => { setSelectedLayerId(id); setSheet("layers"); } : undefined}
+              onEditText={mobile ? id => { setSelectedLayerId(id); setMobileInspectorTab("props"); setSheet("layers"); } : undefined}
               onSelectLayer={(id) => {
                 setSelectedLayerId(id);
                 if (!id) setPhotoEditMode("content");
@@ -2491,6 +2578,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
         {/* Right Inspector & Layers */}
         <aside
+          className={mobile ? "mobile-inspector-aside" : undefined}
           style={{
             width: 292,
             background: "var(--bg-panel)",
@@ -2501,19 +2589,52 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             minHeight: 0,
           }}
         >
+          {mobile && (
+            <div className="mobile-inspector-head">
+              <div className="seg-track mobile-tray-seg">
+                <button
+                  type="button"
+                  data-testid="mobile-inspector-tab-props"
+                  className={`seg-btn ${mobileInspectorTab === "props" ? "active" : ""}`}
+                  onClick={() => setMobileInspectorTab("props")}
+                >
+                  属性
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-inspector-tab-layers"
+                  className={`seg-btn ${mobileInspectorTab === "layers" ? "active" : ""}`}
+                  onClick={() => setMobileInspectorTab("layers")}
+                >
+                  图层 ({activePage.layers.length})
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setSheet(null)}
+              >
+                收起
+              </button>
+            </div>
+          )}
+
           {/* Selected Object Properties */}
           <div
+            className="inspector-props-section"
             style={{
               flex: 1,
               minHeight: 0,
               overflowY: "auto",
-              padding: 14,
-              borderBottom: "1px solid var(--border-hairline)",
+              padding: mobile ? "10px 14px 12px" : 14,
+              borderBottom: mobile ? "none" : "1px solid var(--border-hairline)",
             }}
           >
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 10 }}>
-              对象属性
-            </div>
+            {!mobile && (
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 10 }}>
+                对象属性
+              </div>
+            )}
 
             {!selectedLayer ? (
               <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.6 }}>
@@ -2684,37 +2805,50 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
                     );
                   })()}
 
-                {/* Coordinates & Size (disabled when frame/layer is locked) */}
+                {/* Coordinates & Size (collapsed by default on mobile for uncluttered live preview) */}
                 {(() => {
                   const locked = isLayerEffectivelyLocked(selectedLayer);
                   return (
                     <>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, opacity: locked ? 0.55 : 1 }}>
-                        {(
-                          [
-                            ["X", "x"],
-                            ["Y", "y"],
-                            ["宽", "width"],
-                            ["高", "height"],
-                          ] as const
-                        ).map(([lbl, key]) => (
-                          <label key={key} style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
-                            <span>{lbl}</span>
-                            <input
-                              className="input"
-                              type="number"
-                              disabled={locked}
-                              value={Math.round(selectedLayer[key])}
-                              onChange={(e) =>
-                                handleUpdateLayer(selectedLayer.id, {
-                                  [key]: Number(e.target.value) || 0,
-                                })
-                              }
-                              style={{ height: 28 }}
-                            />
-                          </label>
-                        ))}
-                      </div>
+                      {mobile && (
+                        <button
+                          type="button"
+                          data-testid="mobile-geometry-toggle"
+                          className="btn btn-secondary btn-sm mobile-geometry-toggle"
+                          onClick={() => setShowMobileGeometry((v) => !v)}
+                        >
+                          <span>精确尺寸与位置（X / Y / 宽 / 高）</span>
+                          <span>{showMobileGeometry ? "收起 ▲" : "展开 ▼"}</span>
+                        </button>
+                      )}
+                      {(!mobile || showMobileGeometry) && (
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, opacity: locked ? 0.55 : 1 }}>
+                          {(
+                            [
+                              ["X", "x"],
+                              ["Y", "y"],
+                              ["宽", "width"],
+                              ["高", "height"],
+                            ] as const
+                          ).map(([lbl, key]) => (
+                            <label key={key} style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-muted)" }}>
+                              <span>{lbl}</span>
+                              <input
+                                className="input"
+                                type="number"
+                                disabled={locked}
+                                value={Math.round(selectedLayer[key])}
+                                onChange={(e) =>
+                                  handleUpdateLayer(selectedLayer.id, {
+                                    [key]: Number(e.target.value) || 0,
+                                  })
+                                }
+                                style={{ height: 28 }}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      )}
 
                       {/* Rotation (slider + quick buttons) & Opacity */}
                       <div
@@ -3019,27 +3153,31 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
           {/* Layers Panel */}
           <div
+            className="inspector-layers-section"
             style={{
-              height: 250,
+              height: mobile ? undefined : 250,
+              flex: mobile ? 1 : undefined,
               display: "flex",
               flexDirection: "column",
               minHeight: 0,
             }}
           >
-            <div
-              style={{
-                padding: "10px 14px",
-                borderBottom: "1px solid var(--border-subtle)",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                fontSize: 12,
-                fontWeight: 600,
-                color: "var(--text-secondary)",
-              }}
-            >
-              <Layers size={14} /> 图层顺序（从上到下）
-            </div>
+            {!mobile && (
+              <div
+                style={{
+                  padding: "10px 14px",
+                  borderBottom: "1px solid var(--border-subtle)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                <Layers size={14} /> 图层顺序（从上到下）
+              </div>
+            )}
 
             <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
               {sortedLayersTopFirst.map((lyr, idx) => {

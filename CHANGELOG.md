@@ -4,6 +4,13 @@ This changelog covers Mini Zine Mobile Web from V0.5.0 onward. Earlier entries r
 
 ## Unreleased
 
+- **Mobile canvas-first split-viewport editor trays (`FilterPanel.tsx`, `PaperPanel.tsx`, `TemplatesBar.tsx`, `StickerLibraryPanel.tsx`, `PageEditorPage.tsx`, `mobile.css`)**:
+  - Replaced the uniform `56vh` overlay drawers and full-screen dimming scrim (`.dismiss`) with a unified split-viewport tray architecture across all 7 mobile editor panels: opening any panel hides `PagesBar` / floating bars and pushes the canvas cleanly above the tray so `ResizeObserver` auto-fits the full artboard unobstructed and true-color.
+  - Upgraded **Filter** mobile cards to larger `66×62px` (`180px` rendered) real-photo LUT preview thumbnails with ready/loading indicators, active checkmark badges, and instant live canvas updates.
+  - Converted **Paper**, **Templates (+ single-row Template Colors)**, and **Text** into compact horizontal live trays (`142–214px`) with unified top headers and「收起」actions.
+  - Split mobile **Inspector & Layers** into a segmented `属性 | 图层` tray with low-frequency X/Y/W/H numeric inputs collapsed by default so dragging opacity, rotation, photo zoom, and text style sliders shows live canvas results above.
+  - Upgraded mobile **Sticker Library** to a high-density 4-column grid (3 columns on `< 350px`), collapsible search input, and half/expanded (`44dvh` / `68dvh`) height toggle.
+  - **PC Web impact**: Mobile-only layout/UI enhancements; desktop (`> 960px`) 3-column editor remains untouched. No PC sync required.
 - **Mobile 3-stage export modal & hierarchy redesign (`ExportModal.tsx`, `mobile.css`)**:
   - Split the mobile export modal into three in-place stages — **导出设置 (`settings`) → 生成中 (`generating`) → 生成完成 (`result`)** — replacing content in place instead of appending results below settings.
   - Auto-transitions to the result stage once rendering completes, hiding scope/format settings while keeping a dedicated「修改设置」entry that preserves the user's exact original scope, selected pages, and format.

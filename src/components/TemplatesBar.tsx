@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, LayoutTemplate, Palette, RotateCcw, Sparkles, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, LayoutTemplate, Palette, RotateCcw, Sparkles, Undo2, X } from "lucide-react";
 import { ASPECT_SPECS } from "../types/zine";
 import type { AspectRatio, BackgroundConfig, PageTemplate, ZinePage } from "../types/zine";
+import { BACKGROUND_COLORS } from "../features/zine/assetsCatalog";
 import { loadPageTemplatesForAspect } from "../features/zine/templates";
 import { renderPageThumbnailDataUrl } from "../features/export/pageRenderer";
 import {
@@ -21,6 +22,7 @@ interface TemplatesBarProps {
   emptyPhotoSlotCount: number;
   filledPhotoCount: number;
   switchNotice: PaperSwitchNotice | null;
+  mobile?: boolean;
   onSelectTemplate: (template: PageTemplate) => void;
   onSelectColor: (hex: string, source: "swatch" | "picker") => void;
   onResetColor: () => void;
@@ -28,6 +30,7 @@ interface TemplatesBarProps {
   onDismissNotice: () => void;
   onOpenPaperPanel: () => void;
   onSkipToTab?: (tab: "photo" | "sticker") => void;
+  onCloseMobileSheet?: () => void;
 }
 
 const templateThumbCache = new Map<string, string>();
@@ -76,6 +79,7 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
   emptyPhotoSlotCount,
   filledPhotoCount,
   switchNotice,
+  mobile = false,
   onSelectTemplate,
   onSelectColor,
   onResetColor,
@@ -83,6 +87,7 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
   onDismissNotice,
   onOpenPaperPanel,
   onSkipToTab,
+  onCloseMobileSheet,
 }) => {
   const [templates, setTemplates] = useState<PageTemplate[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -227,6 +232,169 @@ export const TemplatesBar: React.FC<TemplatesBarProps> = ({
 
   const bgInfo = describeBackground(currentBackground);
   const canResetColor = isBackgroundDifferentFromDefault(currentBackground);
+  const isSolidBg = currentBackground.type === "solid";
+  const currentHex = normalizeHexColor(currentBackground.color);
+
+  if (mobile) {
+    return (
+      <div className="mobile-tray tpl-tray-mobile" data-testid="templates-panel">
+        <div className="mobile-tray-head">
+          <div className="mobile-tray-title-wrap">
+            <span className="mobile-tray-title">
+              模板 · {activeTemplate?.templateName ?? "空白页"}
+            </span>
+          </div>
+          <div className="mobile-tray-actions">
+            {canResetColor && (
+              <button
+                type="button"
+                data-testid="tpl-color-reset-btn"
+                className="btn btn-ghost btn-icon-sm"
+                onClick={onResetColor}
+                aria-label="恢复模板默认配色"
+                title="恢复模板默认配色"
+              >
+                <RotateCcw size={14} />
+              </button>
+            )}
+            {onCloseMobileSheet && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onCloseMobileSheet}>
+                收起
+              </button>
+            )}
+          </div>
+        </div>
+
+        {switchNotice && (
+          <div className="mobile-inline-notice" data-testid="tpl-switch-notice">
+            <span className="mobile-inline-notice-text">{switchNotice.message}</span>
+            <button
+              type="button"
+              data-testid="tpl-switch-undo-btn"
+              className="btn btn-sm"
+              onClick={onUndoSwitch}
+            >
+              <Undo2 size={11} /> {switchNotice.undoLabel}
+            </button>
+            <button
+              type="button"
+              className="mobile-inline-close"
+              aria-label="关闭提示"
+              onClick={onDismissNotice}
+            >
+              <X size={12} />
+            </button>
+          </div>
+        )}
+
+        {/* Row 1: horizontal template thumbnails */}
+        <div className="mobile-tpl-strip" data-testid="template-list-scroll">
+          {loading ? (
+            <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "22px 8px" }}>
+              正在加载模板...
+            </div>
+          ) : (
+            templates.map((tpl) => {
+              const isActive = activeId === tpl.templateId;
+              const useAdaptedThumb =
+                isActive && activeCacheKey && activeAdaptedThumb?.key === activeCacheKey;
+              const thumbUrl = useAdaptedThumb ? activeAdaptedThumb.dataUrl : thumbs[tpl.templateId];
+              const activePreviewBg = isActive
+                ? currentHex
+                : tpl.isBlank
+                  ? "#FFFFFF"
+                  : tpl.background.color || "#FFFFFF";
+              const showBlankImage = tpl.isBlank && isActive && Boolean(useAdaptedThumb && thumbUrl);
+
+              return (
+                <button
+                  key={tpl.templateId}
+                  type="button"
+                  data-testid={`template-card-${tpl.templateId}`}
+                  data-active={isActive ? "true" : "false"}
+                  className={`mobile-tpl-card ${isActive ? "active" : ""}`}
+                  onClick={() => onSelectTemplate(tpl)}
+                >
+                  <div className="mobile-tpl-thumb-wrap">
+                    <span
+                      className="mobile-tpl-thumb-box"
+                      style={{
+                        aspectRatio: `${spec.logicalWidth} / ${spec.logicalHeight}`,
+                        background: activePreviewBg,
+                        border:
+                          tpl.isBlank && (!isActive || isSolidBg)
+                            ? "1px dashed var(--border-strong)"
+                            : "1px solid rgba(0, 0, 0, 0.08)",
+                      }}
+                    >
+                      {tpl.isBlank ? (
+                        showBlankImage ? (
+                          <img src={thumbUrl} alt={tpl.templateName} />
+                        ) : (
+                          <Sparkles
+                            size={13}
+                            color={
+                              isActive && isDarkHexColor(activePreviewBg)
+                                ? "rgba(255, 255, 255, 0.8)"
+                                : "var(--text-muted)"
+                            }
+                          />
+                        )
+                      ) : thumbUrl ? (
+                        <img src={thumbUrl} alt={tpl.templateName} />
+                      ) : (
+                        <span style={{ fontSize: 9, color: "rgba(0,0,0,0.45)" }}>
+                          {tpl.photoSlotCount}图
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <span className="mobile-tpl-name">{tpl.templateName}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Row 2: compact single-row template color dots (Option A) */}
+        <div className="mobile-tpl-colors" data-testid="template-color-section">
+          <span className="mobile-tpl-color-label">配色</span>
+          <div className="mobile-color-dot-strip">
+            {BACKGROUND_COLORS.map((hex) => {
+              const active = isSolidBg && currentHex === hex.toUpperCase();
+              const isDark = isDarkHexColor(hex);
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  data-testid={`tpl-color-swatch-${hex.slice(1).toUpperCase()}`}
+                  data-active={active ? "true" : "false"}
+                  aria-pressed={active}
+                  className={`mobile-color-dot ${active ? "active" : ""}`}
+                  style={{
+                    background: hex,
+                    color: isDark ? "#ffffff" : "#1d1d1f",
+                  }}
+                  onClick={() => onSelectColor(hex, "swatch")}
+                  title={hex}
+                >
+                  {active && <Check size={12} strokeWidth={3} />}
+                </button>
+              );
+            })}
+            <label className="mobile-color-dot mobile-swatch-custom" title="自定义配色">
+              <input
+                type="color"
+                data-testid="tpl-color-custom-input"
+                value={currentHex}
+                onChange={(e) => onSelectColor(e.target.value, "picker")}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

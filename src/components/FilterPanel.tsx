@@ -102,8 +102,8 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
       if (!baseImg || cancelled) return;
 
       if (!filterPreviewCache.has(`${assetId}:original`)) {
-        const origCanvas = await applyLutToImage(baseImg, "original", 144);
-        const origUrl = origCanvas.toDataURL("image/jpeg", 0.82);
+        const origCanvas = await applyLutToImage(baseImg, "original", 180);
+        const origUrl = origCanvas.toDataURL("image/jpeg", 0.86);
         origCanvas.width = 0;
         origCanvas.height = 0;
         setPreviewCache(`${assetId}:original`, origUrl);
@@ -118,13 +118,13 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         const cacheKey = `${assetId}:${flt.id}`;
         if (filterPreviewCache.has(cacheKey)) continue;
         try {
-          const canvas = await applyLutToImage(baseImg, flt.id, 144);
+          const canvas = await applyLutToImage(baseImg, flt.id, 180);
           if (cancelled) {
             canvas.width = 0;
             canvas.height = 0;
             return;
           }
-          const url = canvas.toDataURL("image/jpeg", 0.82);
+          const url = canvas.toDataURL("image/jpeg", 0.86);
           canvas.width = 0;
           canvas.height = 0;
           setPreviewCache(cacheKey, url);
@@ -223,6 +223,7 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
         {FILTERS_CATALOG.map((flt) => {
           const active = activeFilterId === flt.id;
           const isApplying = applyingFilterId === flt.id;
+          const hasRenderedPreview = flt.id === "original" || Boolean(previews[flt.id]);
           const thumbSrc = previews[flt.id] ?? previews.original ?? activeAsset?.thumbnailDataUrl;
 
           return (
@@ -232,21 +233,26 @@ export const FilterPanel: React.FC<FilterPanelProps> = ({
               role="option"
               aria-selected={active}
               data-testid={`filter-option-${flt.id}`}
+              data-preview-ready={hasRenderedPreview ? "true" : "false"}
               className={`filter-card ${active ? "active" : ""}`}
               onClick={() => onSelectFilter(targetSlot.id, flt.id)}
             >
               <div className="filter-card-thumb">
                 {thumbSrc ? (
-                  <img src={thumbSrc} alt={`${flt.name} 效果预览`} />
+                  <img
+                    src={thumbSrc}
+                    alt={`${flt.name} 效果预览`}
+                    style={{ opacity: hasRenderedPreview ? 1 : 0.72, transition: "opacity 0.16s ease" }}
+                  />
                 ) : (
                   <div className="filter-card-thumb-placeholder" />
                 )}
-                {isApplying && (
-                  <span className="filter-card-badge loading" aria-label="正在应用滤镜">
+                {(isApplying || !hasRenderedPreview) && (
+                  <span className="filter-card-badge loading" aria-label="正在生成预览">
                     <Loader2 size={11} className="spin-icon" />
                   </span>
                 )}
-                {!isApplying && active && (
+                {!isApplying && hasRenderedPreview && active && (
                   <span className="filter-card-badge active" aria-hidden="true">
                     <Check size={11} strokeWidth={3} />
                   </span>

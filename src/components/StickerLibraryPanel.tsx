@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Ban, Check, Heart, Layers, Plus, Search, X } from "lucide-react";
+import { Ban, Check, Heart, Layers, Maximize2, Minimize2, Plus, Search, X } from "lucide-react";
 import type {
   FullscreenStickerDraft,
   NormalStickerDraft,
@@ -27,13 +27,14 @@ interface StickerThumbCardProps {
   active?: boolean;
   badgeText?: string;
   draggable?: boolean;
+  compact?: boolean;
   isFavorite: boolean;
   onSelect: (meta: StickerMeta) => void;
   onToggleFavorite: (stickerId: string) => void;
 }
 
 const StickerThumbCard: React.FC<StickerThumbCardProps> = memo(
-  ({ sticker, active, badgeText, draggable, isFavorite, onSelect, onToggleFavorite }) => {
+  ({ sticker, active, badgeText, draggable, compact, isFavorite, onSelect, onToggleFavorite }) => {
     const cardRef = useRef<HTMLDivElement | null>(null);
     const resolvedThumbUrl = resolvePublicAssetUrl(sticker.thumbnail);
     const alreadyLoaded = loadedThumbCache.has(resolvedThumbUrl);
@@ -94,7 +95,7 @@ const StickerThumbCard: React.FC<StickerThumbCardProps> = memo(
           minWidth: 0,
           width: "100%",
           overflow: "hidden",
-          padding: 7,
+          padding: compact ? 4 : 7,
           borderRadius: "var(--radius-sm)",
           background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
           border: active ? "1.5px solid var(--accent)" : "1px solid var(--border-subtle)",
@@ -102,7 +103,7 @@ const StickerThumbCard: React.FC<StickerThumbCardProps> = memo(
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: 5,
+          gap: compact ? 3 : 5,
           cursor: "pointer",
           userSelect: "none",
           transition: "border-color 0.14s ease, background 0.14s ease",
@@ -184,12 +185,12 @@ const StickerThumbCard: React.FC<StickerThumbCardProps> = memo(
           className="checkerboard-bg"
           style={{
             width: "100%",
-            height: 64,
+            height: compact ? 48 : 64,
             borderRadius: 4,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: 6,
+            padding: compact ? 4 : 6,
           }}
         >
           {thumbSrc ? (
@@ -251,6 +252,8 @@ interface StickerLibraryPanelProps {
   filledPhotoCount: number;
   favoriteIds: string[];
   recentItems: RecentStickerItem[];
+  mobile?: boolean;
+  expanded?: boolean;
   onCategoryChange: (category: StickerCategory) => void;
   onSelectNormalSticker: (meta: StickerMeta) => void;
   onSelectFullscreenSticker: (meta: StickerMeta | null, mode?: "replace" | "stack") => void;
@@ -263,6 +266,8 @@ interface StickerLibraryPanelProps {
   onChangePrimaryFullscreenCoverage: (coverage: OverlayCoverage) => void;
   onSelectLayerById: (layerId: string) => void;
   onToggleFavorite: (stickerId: string) => void;
+  onToggleExpand?: () => void;
+  onCloseMobileSheet?: () => void;
 }
 
 export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
@@ -274,6 +279,8 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
     filledPhotoCount,
     favoriteIds,
     recentItems,
+    mobile = false,
+    expanded = false,
     onCategoryChange,
     onSelectNormalSticker,
     onSelectFullscreenSticker,
@@ -286,9 +293,12 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
     onChangePrimaryFullscreenCoverage,
     onSelectLayerById,
     onToggleFavorite,
+    onToggleExpand,
+    onCloseMobileSheet,
   }) => {
     const [stackMode, setStackMode] = useState<boolean>(false);
     const [searchQuery, setSearchQuery] = useState<string>("");
+    const [searchOpen, setSearchOpen] = useState<boolean>(false);
     const [subFilter, setSubFilter] = useState<StickerSubFilter>("all");
 
     const primaryFullscreenStickerId = primaryFullscreenLayer?.stickerId ?? null;
@@ -375,99 +385,150 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
 
     return (
       <div
+        className={mobile ? "sticker-panel-mobile" : undefined}
         style={{
           height: "100%",
           minHeight: 0,
           display: "flex",
           flexDirection: "column",
-          gap: 8,
+          gap: mobile ? 6 : 8,
         }}
       >
         {/* Pinned Library Controls Header */}
-        <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          {/* 1. Title */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-              贴纸素材库
+        <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", gap: mobile ? 6 : 8 }}>
+          {mobile ? (
+            <div className="mobile-tray-head">
+              <div className="seg-track mobile-tray-seg">
+                {STICKER_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`seg-btn ${activeCategory === cat.id ? "active" : ""}`}
+                    onClick={() => onCategoryChange(cat.id)}
+                  >
+                    {cat.id === "normal" ? "普通" : "全屏"} ({countsByCategory[cat.id]})
+                  </button>
+                ))}
+              </div>
+              <div className="mobile-tray-actions">
+                <button
+                  type="button"
+                  data-testid="sticker-search-toggle"
+                  className={`btn btn-ghost btn-icon-sm ${searchOpen || hasSearchQuery ? "active-icon-btn" : ""}`}
+                  onClick={() => setSearchOpen((v) => !v)}
+                  aria-label="搜索贴纸"
+                  title="搜索贴纸"
+                >
+                  <Search size={14} />
+                </button>
+                {onToggleExpand && (
+                  <button
+                    type="button"
+                    data-testid="sticker-expand-toggle"
+                    className="btn btn-ghost btn-icon-sm"
+                    onClick={onToggleExpand}
+                    aria-label={expanded ? "恢复半屏高度" : "展开贴纸库"}
+                    title={expanded ? "恢复半屏高度" : "展开贴纸库"}
+                  >
+                    {expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                  </button>
+                )}
+                {onCloseMobileSheet && (
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={onCloseMobileSheet}>
+                    收起
+                  </button>
+                )}
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.4 }}>
-              {activeCategory === "normal"
-                ? "单击试用并切换素材，确认后添加；也可直接拖拽到画布"
-                : "单击实时预览并替换主全屏装饰，支持切换覆盖范围"}
-            </div>
-          </div>
+          ) : (
+            <>
+              {/* 1. Title */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
+                  贴纸素材库
+                </div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.4 }}>
+                  {activeCategory === "normal"
+                    ? "单击试用并切换素材，确认后添加；也可直接拖拽到画布"
+                    : "单击实时预览并替换主全屏装饰，支持切换覆盖范围"}
+                </div>
+              </div>
 
-          {/* 2. Primary Category Switch: 普通贴纸 / 全屏贴纸 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-            {STICKER_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`btn btn-sm ${activeCategory === cat.id ? "btn-primary" : ""}`}
-                onClick={() => onCategoryChange(cat.id)}
-                style={{ height: 28, padding: "0 8px", fontSize: 11 }}
-              >
-                {cat.label} ({countsByCategory[cat.id]})
-              </button>
-            ))}
-          </div>
+              {/* 2. Primary Category Switch: 普通贴纸 / 全屏贴纸 */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                {STICKER_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    className={`btn btn-sm ${activeCategory === cat.id ? "btn-primary" : ""}`}
+                    onClick={() => onCategoryChange(cat.id)}
+                    style={{ height: 28, padding: "0 8px", fontSize: 11 }}
+                  >
+                    {cat.label} ({countsByCategory[cat.id]})
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
-          {/* 3. Search Input: 搜索贴纸 */}
-          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-            <Search
-              size={13}
-              color="var(--text-muted)"
-              style={{ position: "absolute", left: 9, pointerEvents: "none" }}
-            />
-            <input
-              type="text"
-              className="input"
-              aria-label="搜索贴纸"
-              data-testid="sticker-search-input"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && searchQuery) {
-                  e.stopPropagation();
-                  setSearchQuery("");
-                }
-              }}
-              placeholder="搜索贴纸（名称 / 标签 / 英文）"
-              style={{
-                width: "100%",
-                height: 30,
-                paddingLeft: 28,
-                paddingRight: searchQuery ? 26 : 9,
-                fontSize: 11.5,
-              }}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                aria-label="清空搜索"
-                data-testid="sticker-search-clear"
-                onClick={() => setSearchQuery("")}
-                title="清空搜索"
-                style={{
-                  position: "absolute",
-                  right: 5,
-                  width: 20,
-                  height: 20,
-                  borderRadius: "50%",
-                  border: "none",
-                  background: "rgba(0, 0, 0, 0.06)",
-                  color: "var(--text-secondary)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 0,
-                  cursor: "pointer",
+          {/* 3. Search Input: always shown on desktop, collapsible on mobile */}
+          {(!mobile || searchOpen || hasSearchQuery) && (
+            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+              <Search
+                size={13}
+                color="var(--text-muted)"
+                style={{ position: "absolute", left: 9, pointerEvents: "none" }}
+              />
+              <input
+                type="text"
+                className="input"
+                aria-label="搜索贴纸"
+                data-testid="sticker-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && searchQuery) {
+                    e.stopPropagation();
+                    setSearchQuery("");
+                  }
                 }}
-              >
-                <X size={11} />
-              </button>
-            )}
-          </div>
+                placeholder="搜索贴纸（名称 / 标签 / 英文）"
+                style={{
+                  width: "100%",
+                  height: mobile ? 34 : 30,
+                  paddingLeft: 28,
+                  paddingRight: searchQuery ? 26 : 9,
+                  fontSize: 11.5,
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="清空搜索"
+                  data-testid="sticker-search-clear"
+                  onClick={() => setSearchQuery("")}
+                  title="清空搜索"
+                  style={{
+                    position: "absolute",
+                    right: 5,
+                    width: 20,
+                    height: 20,
+                    borderRadius: "50%",
+                    border: "none",
+                    background: "rgba(0, 0, 0, 0.06)",
+                    color: "var(--text-secondary)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 0,
+                    cursor: "pointer",
+                  }}
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          )}
 
           {/* 4. Sub-filters: 全部 / 最近使用 / 收藏 */}
           <div className="seg-track" style={{ width: "100%" }}>
@@ -806,11 +867,16 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
             </div>
           ) : (
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 8,
-              }}
+              className={mobile ? "sticker-grid-mobile" : undefined}
+              style={
+                mobile
+                  ? undefined
+                  : {
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                      gap: 8,
+                    }
+              }
             >
               {/* "无" option in Fullscreen tab to remove replaceable user primary overlay */}
               {showNoneOption && (
@@ -825,7 +891,7 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                     minWidth: 0,
                     width: "100%",
                     overflow: "hidden",
-                    padding: 7,
+                    padding: mobile ? 4 : 7,
                     borderRadius: "var(--radius-sm)",
                     background: isNoneActive ? "var(--accent-soft)" : "var(--bg-elevated)",
                     border: isNoneActive
@@ -834,14 +900,14 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
-                    gap: 5,
+                    gap: mobile ? 3 : 5,
                   }}
                   title="移除用户添加的主全屏装饰（保留模板自带装饰）"
                 >
                   <div
                     style={{
                       width: "100%",
-                      height: 64,
+                      height: mobile ? 48 : 64,
                       borderRadius: 4,
                       background: "#ffffff",
                       border: "1px dashed var(--border-strong)",
@@ -851,7 +917,7 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                       color: isNoneActive ? "var(--accent)" : "var(--text-muted)",
                     }}
                   >
-                    <Ban size={20} />
+                    <Ban size={mobile ? 16 : 20} />
                   </div>
                   <span
                     style={{
@@ -875,7 +941,8 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                       sticker={stk}
                       active={isDrafting}
                       badgeText={isDrafting ? "试用中" : undefined}
-                      draggable
+                      draggable={!mobile}
+                      compact={mobile}
                       isFavorite={isFavorite}
                       onSelect={onSelectNormalSticker}
                       onToggleFavorite={onToggleFavorite}
@@ -895,6 +962,7 @@ export const StickerLibraryPanel: React.FC<StickerLibraryPanelProps> = memo(
                     active={isPreviewing || isApplied}
                     badgeText={isPreviewing ? "预览中" : isApplied ? "当前" : undefined}
                     draggable={false}
+                    compact={mobile}
                     isFavorite={isFavorite}
                     onSelect={(meta) =>
                       onSelectFullscreenSticker(meta, stackMode ? "stack" : "replace")
