@@ -4,6 +4,13 @@ This changelog covers Mini Zine Mobile Web from V0.5.0 onward. Earlier entries r
 
 ## Unreleased
 
+- **Mobile 3-stage export modal & hierarchy redesign (`ExportModal.tsx`, `mobile.css`)**:
+  - Split the mobile export modal into three in-place stages — **导出设置 (`settings`) → 生成中 (`generating`) → 生成完成 (`result`)** — replacing content in place instead of appending results below settings.
+  - Auto-transitions to the result stage once rendering completes, hiding scope/format settings while keeping a dedicated「修改设置」entry that preserves the user's exact original scope, selected pages, and format.
+  - Fixed a 48 px primary CTA bar at the bottom of the mobile viewport with bottom safe-area inset (`env(safe-area-inset-bottom)`), switching the primary action in the result stage to「保存图片」/「保存当前页」/「下载 ZIP」and placing secondary actions (「系统分享」/「原图打开」、「下载 ZIP」、「修改设置」) cleanly beneath.
+  - Consolidated duplicated status banners into a concise header metadata line plus a single dynamic save-guidance/feedback line that distinguishes download initiation from confirmed saving.
+  - Cached rendered page blobs by config + content fingerprint so saving, sharing, page switching, and on-demand ZIP packing never re-render canvases unless export settings or zine/page contents change; froze export job snapshots to prevent scope selection drift during export.
+  - **PC Web impact**: Mobile-only UI/flow change; desktop (`> 960px`) export modal and rendering pipeline remain untouched. No PC sync needed.
 - **Mobile export & save flow (`ExportModal.tsx`, `pageRenderer.ts`, `mobile.css`)**:
   - Separated export generation status from save/download operation status so completed renders are never misreported as downloaded.
   - Extended temporary `blob:` download URL lifetime from 4 s to 60 s for mobile Safari download prompts, added explicit MIME types for PNG/JPG/ZIP `File` objects, and surfaced clear fallback guidance when in-app browsers block direct downloads or popups.
