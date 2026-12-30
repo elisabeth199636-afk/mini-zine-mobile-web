@@ -117,7 +117,11 @@ void main() {
 `;
 
 const FRAG_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_uv;
 uniform sampler2D u_image;
 uniform sampler2D u_lut;
@@ -294,6 +298,8 @@ class SharedWebGlLutContext {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.uniform1i(gl.getUniformLocation(this.program, "u_image"), 0);
 
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 
@@ -312,10 +318,113 @@ class SharedWebGlLutContext {
 let sharedRenderer: SharedWebGlLutContext | null = null;
 
 function getSharedRenderer(): SharedWebGlLutContext {
+  if (sharedRenderer && sharedRenderer.gl.isContextLost()) {
+    try {
+      sharedRenderer.dispose();
+    } catch {
+      // Ignore errors while cleaning up a lost context
+    }
+    sharedRenderer = null;
+  }
   if (!sharedRenderer) {
     sharedRenderer = new SharedWebGlLutContext();
   }
   return sharedRenderer;
+}
+
+function resetSharedRenderer() {
+  if (!sharedRenderer) return;
+  try {
+    sharedRenderer.dispose();
+  } catch {
+    // Ignore dispose errors on invalid context
+  }
+  sharedRenderer = null;
+}
+
+/**
+ * Software 3D LUT trilinear fallback matching FRAG_SRC when WebGL is unavailable,
+ * loses context on mobile Safari, or exceeds GPU texture limits.
+ */
+function applyLutCpu2d(
+  ctx2d: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  lut: ParsedLut,
+  intensity = 1.0
+) {
+  const imageData = ctx2d.getImageData(0, 0, width, height);
+  const data = imageData.data;
+  const N = lut.size;
+  const texW = N * N;
+  const table = lut.packedRgba;
+  const minR = lut.domainMin[0];
+  const minG = lut.domainMin[1];
+  const minB = lut.domainMin[2];
+  const rangeR = Math.max(lut.domainMax[0] - minR, 0.0001);
+  const rangeG = Math.max(lut.domainMax[1] - minG, 0.0001);
+  const rangeB = Math.max(lut.domainMax[2] - minB, 0.0001);
+  const maxIdx = N - 1;
+  const inv255 = 1 / 255;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const sr = data[i];
+    const sg = data[i + 1];
+    const sb = data[i + 2];
+
+    let nr = (sr * inv255 - minR) / rangeR;
+    let ng = (sg * inv255 - minG) / rangeG;
+    let nb = (sb * inv255 - minB) / rangeB;
+    if (nr < 0) nr = 0;
+    else if (nr > 1) nr = 1;
+    if (ng < 0) ng = 0;
+    else if (ng > 1) ng = 1;
+    if (nb < 0) nb = 0;
+    else if (nb > 1) nb = 1;
+
+    const rIdx = nr * maxIdx;
+    const gIdx = ng * maxIdx;
+    const bIdx = nb * maxIdx;
+
+    const r0 = Math.floor(rIdx);
+    const g0 = Math.floor(gIdx);
+    const b0 = Math.floor(bIdx);
+    const r1 = r0 < maxIdx ? r0 + 1 : maxIdx;
+    const g1 = g0 < maxIdx ? g0 + 1 : maxIdx;
+    const b1 = b0 < maxIdx ? b0 + 1 : maxIdx;
+
+    const rf = rIdx - r0;
+    const gf = gIdx - g0;
+    const bf = bIdx - b0;
+
+    const row0 = g0 * texW;
+    const row1 = g1 * texW;
+    const slice0 = b0 * N;
+    const slice1 = b1 * N;
+
+    const i000 = (row0 + slice0 + r0) * 4;
+    const i100 = (row0 + slice0 + r1) * 4;
+    const i010 = (row1 + slice0 + r0) * 4;
+    const i110 = (row1 + slice0 + r1) * 4;
+    const i001 = (row0 + slice1 + r0) * 4;
+    const i101 = (row0 + slice1 + r1) * 4;
+    const i011 = (row1 + slice1 + r0) * 4;
+    const i111 = (row1 + slice1 + r1) * 4;
+
+    for (let c = 0; c < 3; c++) {
+      const c00 = table[i000 + c] + (table[i100 + c] - table[i000 + c]) * rf;
+      const c10 = table[i010 + c] + (table[i110 + c] - table[i010 + c]) * rf;
+      const c01 = table[i001 + c] + (table[i101 + c] - table[i001 + c]) * rf;
+      const c11 = table[i011 + c] + (table[i111 + c] - table[i011 + c]) * rf;
+      const c0 = c00 + (c10 - c00) * gf;
+      const c1 = c01 + (c11 - c01) * gf;
+      const graded = c0 + (c1 - c0) * bf;
+      const srcVal = data[i + c];
+      data[i + c] = Math.max(0, Math.min(255, Math.round(srcVal + (graded - srcVal) * intensity)));
+    }
+  }
+
+  ctx2d.putImageData(imageData, 0, 0);
 }
 
 /**
@@ -344,33 +453,42 @@ export async function applyLutToImage(
   out.width = targetW;
   out.height = targetH;
   const ctx2d = out.getContext("2d")!;
+  // Always draw to 2D canvas first so EXIF orientation matches "original" consistently.
+  ctx2d.drawImage(sourceImg, 0, 0, targetW, targetH);
 
   if (!filterId || filterId === "original") {
-    ctx2d.drawImage(sourceImg, 0, 0, targetW, targetH);
     return out;
   }
 
   const lut = await loadLut(filterId);
   if (!lut) {
-    ctx2d.drawImage(sourceImg, 0, 0, targetW, targetH);
     return out;
   }
 
   try {
-    // Draw scaled source first if downsampled so WebGL reads smaller texture
-    let texSource: TexImageSource = sourceImg;
-    if (targetW !== naturalW || targetH !== naturalH) {
-      ctx2d.drawImage(sourceImg, 0, 0, targetW, targetH);
-      texSource = out;
-    }
     const renderer = getSharedRenderer();
-    renderer.render(texSource, targetW, targetH, lut, { flipY: true, intensity: 1.0 });
+    const gl = renderer.gl;
+    const maxTexSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096;
+    if (gl.isContextLost() || targetW > maxTexSize || targetH > maxTexSize) {
+      applyLutCpu2d(ctx2d, targetW, targetH, lut, 1.0);
+      return out;
+    }
+    renderer.render(out, targetW, targetH, lut, { flipY: true, intensity: 1.0 });
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) {
+      resetSharedRenderer();
+      applyLutCpu2d(ctx2d, targetW, targetH, lut, 1.0);
+      return out;
+    }
     ctx2d.clearRect(0, 0, targetW, targetH);
     ctx2d.drawImage(renderer.canvas, 0, 0, targetW, targetH);
     return out;
   } catch {
-    // Fallback to original image if WebGL context fails
-    ctx2d.drawImage(sourceImg, 0, 0, targetW, targetH);
+    resetSharedRenderer();
+    try {
+      applyLutCpu2d(ctx2d, targetW, targetH, lut, 1.0);
+    } catch {
+      // Keep original image already drawn on `out`
+    }
     return out;
   }
 }

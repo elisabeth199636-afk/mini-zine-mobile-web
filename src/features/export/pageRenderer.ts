@@ -233,7 +233,10 @@ async function drawPhotoSlotLayer(
     ctx.translate(tf.offsetX, tf.offsetY);
     ctx.rotate((tf.rotation * Math.PI) / 180);
     ctx.drawImage(photoCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
-    if (!options.maxPhotoDim) photoCanvas.width = 0;
+    if (!options.maxPhotoDim) {
+      photoCanvas.width = 0;
+      photoCanvas.height = 0;
+    }
     ctx.restore();
   }
 
@@ -401,15 +404,114 @@ export async function canvasToBlob(
   });
 }
 
-export function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+export function triggerBlobDownload(blob: Blob, filename: string): boolean {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // Keep object URL alive long enough for mobile browsers (e.g. Safari download prompt).
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function canShareFiles(files: File[]): boolean {
+  if (files.length === 0 || typeof navigator === "undefined" || typeof navigator.share !== "function") {
+    return false;
+  }
+  try {
+    return typeof navigator.canShare === "function" && navigator.canShare({ files });
+  } catch {
+    return false;
+  }
+}
+
+export function isLikelyRestrictedInAppBrowser(userAgent?: string): boolean {
+  const ua = userAgent ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
+  return /MicroMessenger|QQ\/|Weibo|DingTalk|Aweme|BytedanceWebview|XiaoHongShu|xhs/i.test(ua);
+}
+
+export interface RenderedExportPage {
+  pageId: string;
+  pageIndex: number;
+  label: string;
+  filename: string;
+  blob: Blob;
+  file: File;
+  mimeType: string;
+  width: number;
+  height: number;
+}
+
+export async function renderExportPages(params: {
+  zine: Zine;
+  pages: ZinePage[];
+  format: "png" | "jpg";
+  onProgress?: (current: number, total: number, label: string) => void;
+}): Promise<RenderedExportPage[]> {
+  const { zine, pages, format, onProgress } = params;
+  const safeName = (zine.name || "mini-zine").replace(/[\\/:*?"<>|]+/g, "_");
+  const ext = format === "png" ? "png" : "jpg";
+  const mimeType = format === "png" ? "image/png" : "image/jpeg";
+  const spec = ASPECT_SPECS[zine.aspectRatio];
+  const rendered: RenderedExportPage[] = [];
+
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    onProgress?.(i + 1, pages.length, p.label);
+    const canvas = await renderPageToCanvas(p, zine.aspectRatio, {
+      pixelRatio: 2.0,
+      showEmptyPlaceholder: false,
+    });
+    const width = canvas.width || spec.exportWidth;
+    const height = canvas.height || spec.exportHeight;
+    const blob = await canvasToBlob(canvas, format);
+    canvas.width = 0;
+    canvas.height = 0;
+
+    const num = pages.length === 1 ? String(p.index + 1) : String(p.index + 1).padStart(2, "0");
+    const filename = `${safeName}_P${num}_${p.label}.${ext}`;
+    const typedBlob = blob.type ? blob : new Blob([blob], { type: mimeType });
+    const file = new File([typedBlob], filename, { type: mimeType });
+
+    rendered.push({
+      pageId: p.id,
+      pageIndex: p.index,
+      label: p.label,
+      filename,
+      blob: typedBlob,
+      file,
+      mimeType,
+      width,
+      height,
+    });
+  }
+
+  return rendered;
+}
+
+export async function packRenderedPagesToZip(
+  zine: Zine,
+  items: RenderedExportPage[]
+): Promise<{ blob: Blob; file: File; filename: string }> {
+  const safeName = (zine.name || "mini-zine").replace(/[\\/:*?"<>|]+/g, "_");
+  const zip = new JSZip();
+  for (const item of items) {
+    zip.file(item.filename, item.blob);
+  }
+  const zipBlob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+  const typedBlob = zipBlob.type ? zipBlob : new Blob([zipBlob], { type: "application/zip" });
+  const filename = `${safeName}_${items.length}pages.zip`;
+  const file = new File([typedBlob], filename, { type: "application/zip" });
+  return { blob: typedBlob, file, filename };
 }
 
 export async function exportZinePages(params: {
@@ -423,9 +525,11 @@ export async function exportZinePages(params: {
   const { zine, pages, format, packZip, onProgress } = params;
   const safeName = (zine.name || "mini-zine").replace(/[\\/:*?"<>|]+/g, "_");
   const ext = format === "png" ? "png" : "jpg";
+  const mimeType = format === "png" ? "image/png" : "image/jpeg";
 
-  function deliver(blob: Blob, name: string) {
-    if (params.onFile) params.onFile(new File([blob], name, { type: blob.type }));
+  function deliver(blob: Blob, name: string, fallbackType: string) {
+    const type = blob.type || fallbackType;
+    if (params.onFile) params.onFile(new File([blob], name, { type }));
     else triggerBlobDownload(blob, name);
   }
   if (pages.length === 1 && !packZip) {
@@ -437,7 +541,8 @@ export async function exportZinePages(params: {
     });
     const blob = await canvasToBlob(canvas, format);
     canvas.width = 0;
-    deliver(blob, `${safeName}_P${p.index + 1}_${p.label}.${ext}`);
+    canvas.height = 0;
+    deliver(blob, `${safeName}_P${p.index + 1}_${p.label}.${ext}`, mimeType);
     return { exportedCount: 1, mode: "single" };
   }
 
@@ -452,11 +557,12 @@ export async function exportZinePages(params: {
       });
       const blob = await canvasToBlob(canvas, format);
       canvas.width = 0;
+      canvas.height = 0;
       const num = String(p.index + 1).padStart(2, "0");
       zip.file(`${safeName}_P${num}_${p.label}.${ext}`, blob);
     }
-    const zipBlob = await zip.generateAsync({ type: "blob" });
-    deliver(zipBlob, `${safeName}_${pages.length}pages.zip`);
+    const zipBlob = await zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+    deliver(zipBlob, `${safeName}_${pages.length}pages.zip`, "application/zip");
     return { exportedCount: pages.length, mode: "zip" };
   }
 
@@ -469,8 +575,9 @@ export async function exportZinePages(params: {
     });
     const blob = await canvasToBlob(canvas, format);
     canvas.width = 0;
+    canvas.height = 0;
     const num = String(p.index + 1).padStart(2, "0");
-    deliver(blob, `${safeName}_P${num}_${p.label}.${ext}`);
+    deliver(blob, `${safeName}_P${num}_${p.label}.${ext}`, mimeType);
     await new Promise((r) => setTimeout(r, 180));
   }
   return { exportedCount: pages.length, mode: "multi" };

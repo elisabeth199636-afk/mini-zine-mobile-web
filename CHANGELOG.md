@@ -4,6 +4,22 @@ This changelog covers Mini Zine Mobile Web from V0.5.0 onward. Earlier entries r
 
 ## Unreleased
 
+- **Mobile export & save flow (`ExportModal.tsx`, `pageRenderer.ts`, `mobile.css`)**:
+  - Separated export generation status from save/download operation status so completed renders are never misreported as downloaded.
+  - Extended temporary `blob:` download URL lifetime from 4 s to 60 s for mobile Safari download prompts, added explicit MIME types for PNG/JPG/ZIP `File` objects, and surfaced clear fallback guidance when in-app browsers block direct downloads or popups.
+  - Added inline 2× high-resolution image preview cards (`-webkit-touch-callout: default`) for single-page and multi-page mobile exports so users can long-press directly to save to Photos, alongside capability-gated Web Share (`navigator.canShare`), per-page download, and new-window fallback.
+  - Changed multi-page mobile export default from forced ZIP-only to per-page image preview/save (with optional multi-file system share and one-click supplementary ZIP packing from already-rendered blobs without re-rendering).
+- **Mobile export modal narrow-screen layout (`ExportModal.tsx`, `index.css`, `mobile.css`)**:
+  - Eliminated horizontal overflow and clipping on narrow viewports (tested down to 320–390 px) by stacking format and multi-page options vertically on mobile, replacing the 4-column selected-page grid with a responsive 2/1-column `minmax(0, 1fr)` grid, ensuring `min-height: 40–44px` touch targets, vertical body scrolling, and a permanently visible modal footer.
+- **LUT filter visibility, live photo previews & canvas layout (`FilterPanel.tsx`, `lutEngine.ts`, `ZineCanvas.tsx`, `PageEditorPage.tsx`, `mobile.css`)**:
+  - Fixed target photo resolution for filters so multi-slot pages with an empty slot still target a filled photo, and added a multi-photo slot switcher when multiple photos are filled.
+  - Added real-photo LUT preview thumbnails, active checkmark/ring states, loading/error feedback, and preserved「恢复原图」without changing filter scope or schema.
+  - Upgraded WebGL LUT fragment precision to `highp` where supported, added WebGL context-loss recovery + pure-2D CPU trilinear 3D LUT fallback, normalized EXIF orientation via 2D pre-draw, and prevented black flashes in `ZineCanvas` when switching or failing to load a `.cube` file.
+  - Converted the mobile filter drawer into a compact horizontal filmstrip tray with no dimming scrim and reserved space below the canvas viewport so the photo remains unobstructed and auto-fitted above the filter bar.
+- **Compatibility & PC Web sync recommendation**:
+  - Schema (`SCHEMA_VERSION = 2`), templates, stickers, LUT parameters, and 2× export output remain 100% compatible with PC Web.
+  - **Recommended to sync to PC Web (optional, after user confirmation)**: `lutEngine.ts` WebGL context-loss/CPU 3D LUT fallback & `highp` precision, `FilterPanel.tsx` real-photo LUT thumbnails + filled-slot targeting (`filterTargetSlot`), and `pageRenderer.ts` 60 s download URL revocation + explicit ZIP MIME type.
+  - **Mobile-only (no PC sync needed)**: `mobile.css` compact filter tray, mobile per-page long-press export UI, and narrow-screen export modal layout.
 - Settings adds a PC Web link with an explicit desktop override so a phone can stay on the PC site after switching. The repositories and browser storage remain independent.
 
 ## [0.5.0] - 2026-12-29 · Public web preview

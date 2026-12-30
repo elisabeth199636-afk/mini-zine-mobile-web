@@ -401,25 +401,49 @@ const PhotoSlotNode: React.FC<{
   onPhotoCanvasReady,
   nodeRef,
 }) => {
-  const [filteredCanvas, setFilteredCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [filteredState, setFilteredState] = useState<{
+    assetId: string;
+    canvas: HTMLCanvasElement;
+  } | null>(null);
+  const konvaImageRef = useRef<Konva.Image | null>(null);
+
+  const filteredCanvas =
+    filteredState && filteredState.assetId === layer.assetId ? filteredState.canvas : null;
 
   useEffect(() => {
     let active = true;
-    if (!layer.assetId) {
-      setFilteredCanvas(null);
+    const assetId = layer.assetId;
+    if (!assetId) {
+      setFilteredState(null);
       return;
     }
-    getFilteredPhotoCanvas(layer.assetId, layer.filterId || "original", 1200)
+    const filterId = layer.filterId || "original";
+    getFilteredPhotoCanvas(assetId, filterId, 1200)
       .then((c) => {
-        if (active) setFilteredCanvas(c);
+        if (active && c) setFilteredState({ assetId, canvas: c });
       })
-      .catch(() => {
-        if (active) setFilteredCanvas(null);
+      .catch(async () => {
+        if (!active) return;
+        if (filterId !== "original") {
+          try {
+            const fallback = await getFilteredPhotoCanvas(assetId, "original", 1200);
+            if (active && fallback) {
+              setFilteredState({ assetId, canvas: fallback });
+              return;
+            }
+          } catch {
+            // Keep existing canvas if fallback also fails
+          }
+        }
       });
     return () => {
       active = false;
     };
   }, [layer.assetId, layer.filterId]);
+
+  useEffect(() => {
+    konvaImageRef.current?.getLayer()?.batchDraw();
+  }, [filteredCanvas]);
 
   useEffect(() => {
     if (isFineCropTarget) {
@@ -598,6 +622,7 @@ const PhotoSlotNode: React.FC<{
           <Rect x={0} y={0} width={layer.width} height={layer.height} fill="#111318" />
           {filteredCanvas && (
             <KonvaImage
+              ref={konvaImageRef}
               image={filteredCanvas}
               x={layer.width / 2 + tf.offsetX}
               y={layer.height / 2 + tf.offsetY}

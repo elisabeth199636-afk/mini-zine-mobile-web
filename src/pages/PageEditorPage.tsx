@@ -23,7 +23,6 @@ import {
   Maximize2,
   Crop,
   Move,
-  RotateCcw,
   Layers,
   Image as ImageIcon,
   Lock,
@@ -55,7 +54,6 @@ import type {
   ZinePage,
 } from "../types/zine";
 import {
-  FILTERS_CATALOG,
   FONT_OPTIONS,
   getStickerMetaById,
   isFullscreenStickerId,
@@ -82,6 +80,8 @@ import { Modal } from "../components/Modal";
 import { TemplatesBar } from "../components/TemplatesBar";
 import { PagesBar } from "../components/PagesBar";
 import { StickerLibraryPanel } from "../components/StickerLibraryPanel";
+import { FilterPanel } from "../components/FilterPanel";
+import { loadLut } from "../features/filters/lutEngine";
 import {
   describeBackground,
   normalizeHexColor,
@@ -238,6 +238,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   } | null>(null);
   const mobile = useMobile();
   const [sheet, setSheet] = useState<"tools" | "layers" | null>(null);
+  const [applyingFilterId, setApplyingFilterId] = useState<string | null>(null);
+  const [filterError, setFilterError] = useState<string | null>(null);
+  const filterApplyTokenRef = useRef<number>(0);
   const [zoom, setZoom] = useState<number>(0.55);
   const [autoFit, setAutoFit] = useState<boolean>(true);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
@@ -1354,7 +1357,7 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
     [pages.length, notify, onDeletePage]
   );
 
-  // Resolve target photo slot for inserting/replacing/filtering photos
+  // Resolve target photo slot for inserting/replacing photos (prefers an empty slot)
   const targetPhotoSlot = useMemo<PhotoSlotLayer | null>(() => {
     if (selectedLayer?.type === "photoSlot") return selectedLayer;
     const slots = activePage.layers
@@ -1362,6 +1365,48 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
       .sort((a, b) => a.slotIndex - b.slotIndex);
     return slots.find((s) => !s.assetId) ?? slots[0] ?? null;
   }, [selectedLayer, activePage.layers]);
+
+  // Resolve target photo slot for LUT filters (always targets a filled photo)
+  const filledPhotoSlots = useMemo<PhotoSlotLayer[]>(() => {
+    return activePage.layers
+      .filter((l): l is PhotoSlotLayer => l.type === "photoSlot" && Boolean(l.assetId))
+      .sort((a, b) => a.slotIndex - b.slotIndex);
+  }, [activePage.layers]);
+
+  const filterTargetSlot = useMemo<PhotoSlotLayer | null>(() => {
+    if (selectedLayer?.type === "photoSlot" && selectedLayer.assetId) {
+      return selectedLayer;
+    }
+    return filledPhotoSlots[0] ?? null;
+  }, [selectedLayer, filledPhotoSlots]);
+
+  const handleSelectPhotoFilter = useCallback(
+    async (slotId: string, filterId: string) => {
+      const token = ++filterApplyTokenRef.current;
+      setFilterError(null);
+      setSelectedLayerId(slotId);
+      if (filterId && filterId !== "original") {
+        setApplyingFilterId(filterId);
+        try {
+          await loadLut(filterId);
+        } catch {
+          if (filterApplyTokenRef.current === token) {
+            setApplyingFilterId(null);
+            setFilterError("滤镜文件加载失败，请检查网络后重试");
+            notify("error", "滤镜文件加载失败，请检查网络后重试");
+          }
+          return;
+        }
+      }
+      if (filterApplyTokenRef.current !== token) return;
+      handleUpdateLayer(slotId, {
+        filterId,
+        filterIntensity: 1.0,
+      });
+      setApplyingFilterId(null);
+    },
+    [handleUpdateLayer, notify]
+  );
 
   const assignAssetToSlot = (assetId: string, filterId = "original", explicitSlotId?: string) => {
     const slot = explicitSlotId
@@ -1552,7 +1597,12 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
   }, [activePage]);
 
   return (
-    <div className="editor" data-sheet={mobile ? sheet : null} style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}>
+    <div
+      className="editor"
+      data-sheet={mobile ? sheet : null}
+      data-tool={toolTab}
+      style={{ height: "100%", display: "flex", flexDirection: "column", background: "var(--bg-app)" }}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -1680,7 +1730,9 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
 
       {/* Main 3-Column Editor */}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
-        {mobile && sheet && <button className="dismiss" aria-label="收起面板" onClick={() => setSheet(null)} />}
+        {mobile && sheet && !(sheet === "tools" && toolTab === "filter") && (
+          <button className="dismiss" aria-label="收起面板" onClick={() => setSheet(null)} />
+        )}
         {/* Left Unified Creation Rail + Material Drawer */}
         <aside
           style={{
@@ -2006,65 +2058,21 @@ export const PageEditorPage: React.FC<PageEditorPageProps> = ({
             )}
 
             {toolTab === "filter" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                  LUT 胶片滤镜（仅作用于选中照片）
-                </div>
-
-                {!targetPhotoSlot?.assetId ? (
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.55 }}>
-                    请先为照片位添加照片并选中，然后点击下方 LUT 滤镜即可实时应用。
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {FILTERS_CATALOG.map((flt) => {
-                        const active = (targetPhotoSlot.filterId || "original") === flt.id;
-                        return (
-                          <button
-                            key={flt.id}
-                            type="button"
-                            onClick={() =>
-                              handleUpdateLayer(targetPhotoSlot.id, {
-                                filterId: flt.id,
-                                filterIntensity: 1.0,
-                              })
-                            }
-                            style={{
-                              textAlign: "left",
-                              padding: "9px 10px",
-                              borderRadius: "var(--radius-sm)",
-                              background: active ? "var(--accent-soft)" : "var(--bg-elevated)",
-                              border: `1px solid ${active ? "var(--accent)" : "var(--border-subtle)"}`,
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 2,
-                            }}
-                          >
-                            <div style={{ fontSize: 13, fontWeight: 600 }}>{flt.name}</div>
-                            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                              {flt.description}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() =>
-                        handleUpdateLayer(targetPhotoSlot.id, {
-                          filterId: "original",
-                          filterIntensity: 1.0,
-                        })
-                      }
-                    >
-                      <RotateCcw size={13} /> 恢复原图
-                    </button>
-                  </>
-                )}
-              </div>
+              <FilterPanel
+                targetSlot={filterTargetSlot}
+                filledSlots={filledPhotoSlots}
+                assets={assets}
+                mobile={mobile}
+                applyingFilterId={applyingFilterId}
+                filterError={filterError}
+                onSelectSlot={(slotId) => setSelectedLayerId(slotId)}
+                onSelectFilter={handleSelectPhotoFilter}
+                onOpenPhotoTab={() => {
+                  setToolTab("photo");
+                  if (mobile) setSheet("tools");
+                }}
+                onCloseMobileSheet={mobile ? () => setSheet(null) : undefined}
+              />
             )}
 
             {toolTab === "sticker" && (
